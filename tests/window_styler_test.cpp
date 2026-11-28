@@ -153,7 +153,7 @@ QString writeTheme(const QString& root,
                   R"({"tabBarSpacing":6,"tabBarPadding":"6 6 6 6","pageMargins":"0 0 0 0",)"
                   R"("surroundColor":"#ff00ff",)"
                   R"("tabBorderRadius":"4 4 4 4","tabBorderColor":"#dddddd",)"
-                  R"("dirtyTextColor":"#00c853","hoveredTabBackground":"#f1f1f1","selectedTabBackground":"#e3e3e3",)"
+                  R"("hoveredTabBackground":"#f1f1f1","selectedTabBackground":"#e3e3e3",)"
                   R"("activeTabBackground":"#b2ebf2",)"
                   R"("folderCss":"QcwTabFolder { border: 2px solid #3366cc; border-radius: 10px; }"})");
     const QByteArray windowTheme =

@@ -26,8 +26,9 @@ QT_BEGIN_NAMESPACE
  * Missing values fall back to the renderer defaults, so a theme without the file still
  * produces a usable folder.
  *
- * The tab label color and the dirty marker come from the application palette and the theme,
- * rather than from QStyle::standardPalette(), so they follow theme changes.
+ * The tab label color comes from the application palette, so it follows theme changes;
+ * a tab's explicit QcwTabFolder::setTabTextColor() value overrides it, and the dirty state
+ * adds only the '*' marker.
  *
  * @see QcwWidgetTheme, QcwThemeUtils
  */
@@ -56,7 +57,7 @@ public:
 protected:
     void renderTabBarRegion(QPainter& painter, const QRect& rect, const QRect& selectedTabRect) const override;
     void renderTabRegion(QPainter& painter, TabState state, const QRect& rect) const override;
-    QColor textColor(TabState tabState, bool isDirty) const override;
+    QColor textColor(TabState tabState) const override;
 
 protected:
     QList<QMetaObject::Connection> mConnections;

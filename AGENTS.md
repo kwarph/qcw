@@ -106,7 +106,7 @@ The tab-folder widgets are not part of this library anymore: they are the **qcw-
 project under `third_party/qcw-docking` (a git submodule), built as target `qcwdocking` and
 linked into `qcommonworkbench` as `QCWDOCK::qcwdocking`. Its headers install under
 `include/qcwdocking`; do not re-add docking sources under `src/`. `QCW_USE_SYSTEM_QCWDOCKING=ON`
-switches the build to `find_package(qcwdocking 1.0 REQUIRED)` for a separately installed copy.
+switches the build to `find_package(qcwdocking 2.0 REQUIRED)` for a separately installed copy.
 
 The two repositories meet at a few explicit seams, and QCW owns its side of each:
 

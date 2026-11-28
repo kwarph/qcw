@@ -166,7 +166,6 @@ struct RenderTheme
     static constexpr int DefaultFolderRadius { 10 };
     static inline const QcwBorderRadii DefaultTabBorderRadius { 4, 4, 4, 4 };
     static inline const QColor DefaultTabBorderColor { 0xdd, 0xdd, 0xdd };
-    static inline const QColor DefaultDirtyTextColor { 0x00, 0xc8, 0x53 };
     static inline const QColor DefaultHoveredTabBackground { 0xf1, 0xf1, 0xf1 };
     static inline const QColor DefaultSelectedTabBackground { 0xe3, 0xe3, 0xe3 };
     static inline const QColor DefaultActiveTabBackground { 0xb2, 0xeb, 0xf2 };
@@ -188,7 +187,6 @@ public:
         folderBorderColor = QColor();
         tabBorderRadius = DefaultTabBorderRadius;
         tabBorderColor = DefaultTabBorderColor;
-        dirtyTextColor = DefaultDirtyTextColor;
         hoveredTabBackground = DefaultHoveredTabBackground;
         selectedTabBackground = DefaultSelectedTabBackground;
         activeTabBackground = DefaultActiveTabBackground;
@@ -230,7 +228,6 @@ public:
         };
 
         loadColor(QStringLiteral("tabBorderColor"), tabBorderColor);
-        loadColor(QStringLiteral("dirtyTextColor"), dirtyTextColor);
         loadColor(QStringLiteral("hoveredTabBackground"), hoveredTabBackground);
         loadColor(QStringLiteral("selectedTabBackground"), selectedTabBackground);
         loadColor(QStringLiteral("activeTabBackground"), activeTabBackground);
@@ -268,7 +265,6 @@ public:
     static QColor folderBorderColor;
     static QcwBorderRadii tabBorderRadius;
     static QColor tabBorderColor;
-    static QColor dirtyTextColor;
     static QColor hoveredTabBackground;
     static QColor selectedTabBackground;
     static QColor activeTabBackground;
@@ -284,7 +280,6 @@ int RenderTheme::folderBorderWidth { 0 };
 QColor RenderTheme::folderBorderColor;
 QcwBorderRadii RenderTheme::tabBorderRadius { RenderTheme::DefaultTabBorderRadius };
 QColor RenderTheme::tabBorderColor { RenderTheme::DefaultTabBorderColor };
-QColor RenderTheme::dirtyTextColor { RenderTheme::DefaultDirtyTextColor };
 QColor RenderTheme::hoveredTabBackground { RenderTheme::DefaultHoveredTabBackground };
 QColor RenderTheme::selectedTabBackground { RenderTheme::DefaultSelectedTabBackground };
 QColor RenderTheme::activeTabBackground { RenderTheme::DefaultActiveTabBackground };
@@ -422,11 +417,11 @@ void QcwStyledTabFolderRenderer::renderTabRegion(QPainter& painter, TabState sta
     painter.restore();
 }
 
-QColor QcwStyledTabFolderRenderer::textColor(TabState tabState, bool isDirty) const
+QColor QcwStyledTabFolderRenderer::textColor(TabState tabState) const
 {
     Q_UNUSED(tabState);
 
-    return isDirty ? RenderTheme::dirtyTextColor : QApplication::palette().color(QPalette::WindowText);
+    return QApplication::palette().color(QPalette::WindowText);
 }
 
 QT_END_NAMESPACE

@@ -5,7 +5,6 @@
     "surroundColor": "#232629",
     "tabBorderRadius": "4 4 4 4",
     "tabBorderColor": "#3a3f43",
-    "dirtyTextColor": "#4caf50",
     "hoveredTabBackground": "#2a2e31",
     "selectedTabBackground": "#31363b",
     "activeTabBackground": "#1f4b50",

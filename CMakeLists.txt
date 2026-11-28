@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.23)
 # Single source of truth for the library version; release tags are v${PROJECT_VERSION}.
 project(qcw
-    VERSION 2.3.1
+    VERSION 2.4.0
     LANGUAGES CXX
 )
 
@@ -46,7 +46,7 @@ include(GNUInstallDirs)
 
 option(QCW_USE_SYSTEM_QCWDOCKING "Use an installed qcwdocking instead of the bundled submodule" OFF)
 if(QCW_USE_SYSTEM_QCWDOCKING)
-    find_package(qcwdocking 1.0 REQUIRED)
+    find_package(qcwdocking 2.0 REQUIRED)
 else()
     if(NOT EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/third_party/qcw-docking/CMakeLists.txt")
         message(FATAL_ERROR

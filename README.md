@@ -168,10 +168,16 @@ three digits move like this:
 > Rebuild dependent plugins. QCW is still pre-adoption, so this break ships as the minor
 > release 2.2.0 instead of a new major.
 
-The docking widgets version independently, as **qcw-docking** 1.x. QCW 2.x requires a
-qcwdocking 1.x release; the installed `qcwConfig.cmake` asks for one through
-`find_dependency(qcwdocking 1.0 REQUIRED)`. A docking change that removes or changes its public
-API is a docking major release, and QCW then moves to a new major as well.
+> **2.4.0 compatibility note — docking 2.x.** This release requires **qcw-docking 2.x**.
+> The renderer's `textColor()` no longer receives the dirty flag: a dirty tab keeps the
+> `*` marker only, and its color comes from `QcwTabFolder::setTabTextColor()` (or the
+> renderer default). Rebuild code that subclasses `QcwTabFolderRenderer`. The break ships
+> as the minor release 2.4.0 for the same pre-adoption reason.
+
+The docking widgets version independently, as **qcw-docking** 2.x. QCW 2.4+ requires a
+qcwdocking 2.x release; the installed `qcwConfig.cmake` asks for one through
+`find_dependency(qcwdocking 2.0 REQUIRED)`. A docking change that removes or changes its
+public API is a docking major release.
 
 Adding a virtual method to a plugin interface counts as a break even though it adds rather than
 removes: every plugin is a separate shared library, and an existing one does not implement the
