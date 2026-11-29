@@ -428,7 +428,6 @@ void QcwWorkbench::registerGlobalActions()
         // passes its own pages and provider instead.
         impl->preferencesDialog = new QcwPreferencesDialog { preferencesManager->allPages(), {} };
         impl->preferencesDialog->setAttribute(Qt::WA_DeleteOnClose);
-        impl->preferencesDialog->resize(900, 640);
         impl->preferencesDialog->show();
     });
     registerGlobalHandler(QcwWindowActionIds::ActionPreferences, preferences);

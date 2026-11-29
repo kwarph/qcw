@@ -333,7 +333,6 @@ void QcwWindowStylerPrivate::openPreferences() const
     // process-wide store, matching the workbench's own Preferences command.
     auto* dialog = new QcwPreferencesDialog { preferencesManager->allPages(), {} };
     dialog->setAttribute(Qt::WA_DeleteOnClose);
-    dialog->resize(900, 640);
     dialog->show();
 }
 

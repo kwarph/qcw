@@ -85,12 +85,6 @@ public:
     void restoreDefaults() override;
     void loadSettings() override;
 
-    /// The advanced filter currently applied to the table.
-    QcwKeysFilter filter() const;
-
-    /// Applies @p filter to the table; an empty filter shows every row.
-    void setFilter(const QcwKeysFilter& filter);
-
     /**
      * @brief Writes every row of the active scheme to @p filename as CSV.
      * @return False when the file cannot be opened.

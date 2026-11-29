@@ -81,6 +81,8 @@ QcwPreferencesDialog::QcwPreferencesDialog(const QMap<QString, QcwPreferencesPag
     connect(impl->importButton, &QPushButton::clicked, widget, &QcwPreferencesWidget::importSettings);
 
     impl->retranslateUi();
+
+    resize(1024, 800);
 }
 
 QcwPreferencesDialog::~QcwPreferencesDialog()
