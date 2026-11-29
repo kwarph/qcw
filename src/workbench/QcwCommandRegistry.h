@@ -25,7 +25,9 @@ QT_BEGIN_NAMESPACE
  * business, not this catalog's.
  *
  * Entries are display metadata only (QcwCommandInfo); an entry does not keep the command
- * runnable and outlives every window that could run it. Registering an id that is already
+ * runnable and outlives every window that could run it. QcwCommandInfo::defaultShortcut is the
+ * declaration's default binding in the window context; the user's overrides live in
+ * QcwShortcutRegistry, never here. Registering an id that is already
  * present replaces its info; commandsChanged() is emitted only when the stored info actually
  * changes, so a second window publishing the same built-in commands is silent. Every window
  * listens: a change refreshes its command QActions, and unregistering removes the action the

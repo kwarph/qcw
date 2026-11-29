@@ -37,7 +37,7 @@ option(QCW_BUILD_DOCS "Build the API documentation target" OFF)
 set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 
 find_package(QT NAMES Qt6 REQUIRED COMPONENTS Core)
-find_package(Qt${QT_VERSION_MAJOR} 6.9 REQUIRED COMPONENTS
+find_package(Qt${QT_VERSION_MAJOR} 6.10 REQUIRED COMPONENTS
     Widgets
     Svg
 )

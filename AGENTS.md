@@ -2,7 +2,7 @@
 
 ## Singletons
 
-Eleven classes are process-wide singletons, all built the same way:
+Twelve classes are process-wide singletons, all built the same way:
 
 | Class | Accessor macro |
 |---|---|
@@ -14,6 +14,7 @@ Eleven classes are process-wide singletons, all built the same way:
 | `QcwPreferencesManager` | `preferencesManager` |
 | `QcwSavedPerspectives` | `savedPerspectives` |
 | `QcwServiceRegistry` | `serviceRegistry` |
+| `QcwShortcutRegistry` | `shortcutRegistry` |
 | `QcwThemeManager` | `themeManager` |
 | `QcwTopicRegistry` | `topicRegistry` |
 | `QcwWindowStyler` | `windowStyler` |
@@ -55,10 +56,11 @@ How to read and treat them:
 - The lowerCamelCase macro next to `instance()` is the project's way of calling it, not an
   oversight. Keep using it; do not propose replacing it with `instance()` or with a
   dependency-injection refactor.
-- Nine of the eleven declare no constructor at all and use the implicit default one, so
+- Nine of the twelve declare no constructor at all and use the implicit default one, so
   the global is never parented and nobody can build a second instance by accident.
-  `QcwNotificationManager` and `QcwWindowStyler` declare constructors and destructors for
-  their own setup, but `instance()` is still the only intended way to get them.
+  `QcwNotificationManager`, `QcwWindowStyler` and `QcwShortcutRegistry` declare constructors
+  for their own setup (the first two also declare destructors), but `instance()` is still the
+  only intended way to get them.
   The plain-data registries among them — `QcwActionSetRegistry`, `QcwServiceRegistry` and
   `QcwTopicRegistry` — are not even `QObject`s: they are id-to-metadata,
   interface-to-service and id-to-topic-metadata maps, and their globals must not be
@@ -73,7 +75,8 @@ Every process-wide registry and every handler map follows one of three models. M
 of the class you are extending instead of inventing a fourth.
 
 - **Copies — owns nothing.** `QcwActionSetRegistry`, `QcwCommandRegistry`,
-  `QcwContributionRegistry`, `QcwSavedPerspectives`, `QcwThemeManager`, `QcwTopicRegistry`.
+  `QcwContributionRegistry`, `QcwSavedPerspectives`, `QcwShortcutRegistry`, `QcwThemeManager`,
+  `QcwTopicRegistry`.
   The registry stores
   values (a copy of a struct, string, path or `std::function`). The caller may drop the original
   as soon as the call returns, and removing an entry — where the class offers it — only forgets
@@ -172,6 +175,31 @@ handlers from `commandHandlers()`, an application places them with a `QcwContrib
 `QcwWindow::resolveHandler()` picks the handler — current view, current perspective, window,
 then the workbench's global one. Payload keys and topic names are a contract between the
 publisher and its subscribers, documented next to the interface, not by the framework.
+
+## Key bindings
+
+`QcwShortcutRegistry` is the user layer on top of the command catalog. `QcwCommandInfo::defaultShortcut`
+is the declaration's default and is interpreted as a binding in the `window` context; the registry
+stores named schemes, user overrides and explicit unbinds under `general/keys` and resolves the
+sequences a window applies for its active `window → view → view:<type>` chain. It never changes a
+handler: whether a command can run is still the handler's answer.
+
+- A deeper active context wins over the same sequence in an ancestor; a same-depth conflict
+  between two commands drops the sequence for both and logs once.
+- `QcwWindow` owns the command `QAction`s and applies the resolved list with `setShortcuts()`.
+  A command that only has a view-specific binding gets its action created and its shortcut
+  installed while that view is current.
+- `QcwCommandPalette` shows every active sequence of a command.
+- Call `shortcutRegistry->reload()` once at startup after installing the `QcwSettings` provider
+  (`QcwWorkbench::initialize()` does) and after a preferences import. Do not make the registry
+  read `QcwSettings` lazily in a getter: a standalone window or test must not depend on the
+  developer's real key map.
+- `QcwTableView` and `QcwTreeView` actions are **not** commands. They are local actions, and an
+  application that wants one of them in the Keys page registers a command whose handler calls
+  the widget action. The widget does not include the shortcut registry.
+- The Keys page is `QcwKeysPreferencesPage`, group `general/keys`, and uses `QcwTableView` for its
+  table. It is process-wide and ignores a project-scoped preferences provider, like the
+  Appearance page.
 
 ## Settings access
 

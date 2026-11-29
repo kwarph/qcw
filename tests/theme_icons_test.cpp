@@ -15,16 +15,20 @@
 namespace
 {
 
-constexpr std::array<qcw::Icon, 8> kIcons {
-    qcw::Icon::Perspective,    qcw::Icon::View,          qcw::Icon::NewPerspective, qcw::Icon::NewView,
-    qcw::Icon::FolderMaximize, qcw::Icon::FolderRestore, qcw::Icon::FolderMinimize, qcw::Icon::TabList,
+constexpr std::array<qcw::Icon, 11> kIcons {
+    qcw::Icon::Perspective,    qcw::Icon::View,           qcw::Icon::NewPerspective,
+    qcw::Icon::NewView,        qcw::Icon::FolderMaximize, qcw::Icon::FolderRestore,
+    qcw::Icon::FolderMinimize, qcw::Icon::TabList,        qcw::Icon::ExpandAll,
+    qcw::Icon::CollapseAll,    qcw::Icon::Filter,
 };
 
-constexpr std::array<const char*, 8> kFiles {
+constexpr std::array<const char*, 11> kFiles {
     ":/qcw/icons/perspective.svg",     ":/qcw/icons/view.svg",
     ":/qcw/icons/new_perspective.svg", ":/qcw/icons/new_view.svg",
     ":/qcw/icons/folder_maximize.svg", ":/qcw/icons/folder_restore.svg",
     ":/qcw/icons/folder_minimize.svg", ":/qcw/icons/tab_list.svg",
+    ":/qcw/icons/expand_all.svg",      ":/qcw/icons/collapse_all.svg",
+    ":/qcw/icons/filter.svg",
 };
 
 QPalette

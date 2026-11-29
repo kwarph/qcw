@@ -11,6 +11,7 @@
 #include "QcwPerspective.h"
 #include "QcwPerspectiveCreator.h"
 #include "QcwPluginManager.h"
+#include "QcwShortcutRegistry.h"
 #include "QcwTabFolder.h"
 #include "QcwView.h"
 #include "QcwWindowActionIds.h"
@@ -107,6 +108,13 @@ MainWindow::MainWindow(QWidget* parent) :
     addToolBars();
     registerFileCommands();
     registerViewCommands();
+
+    // The demo's two view types get friendly Keys-page labels. Activation does not depend on
+    // registration: a view of either type always activates its view:<type> context.
+    shortcutRegistry->registerContext({ QcwShortcutRegistry::viewContextId(QStringLiteral("demo.ProjectView")),
+                                        tr("Project View"), QStringLiteral("view") });
+    shortcutRegistry->registerContext({ QcwShortcutRegistry::viewContextId(QStringLiteral("demo.TextEditor")),
+                                        tr("Text Editor"), QStringLiteral("view") });
 }
 
 void MainWindow::addToolBars()

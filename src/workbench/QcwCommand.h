@@ -35,7 +35,8 @@ struct QCW_EXPORT QcwCommandInfo
     /// One line of help shown beside the name; may be empty.
     QString description;
 
-    /// The shortcut the command QAction carries; UnknownKey for none.
+    /// The declared default binding in the window context; UnknownKey for none.
+    /// QcwShortcutRegistry may override it per user scheme and context.
     QKeySequence defaultShortcut;
 
     /// Icon reused by the command QAction, menu items, toolbar buttons and the palette.

@@ -53,7 +53,8 @@ class QcwTopicService;
  * shortcut, the tool bar and the palette share, not a copy — so the same command answers
  * identically wherever it appears. A command the catalog does not list cannot be placed at all.
  *
- * The command QAction mirrors QcwCommandInfo (label, icon, shortcut, checkable) and the handler
+ * The command QAction mirrors QcwCommandInfo (label, icon, checkable), the sequences
+ * QcwShortcutRegistry resolves for the active window/view/view-type chain, and the handler
  * resolveHandler() finds for the current view, else the current perspective, else the window,
  * else the workbench. Which entries exist is the contributions' decision and whether they can run
  * is the handler's, so a command with no handler stays in place, greyed out; a tab switch then
@@ -337,7 +338,6 @@ public:
      */
     QToolBar* toolBar(const QString& target) const;
 
-
     // --- Handler and command execution ------------------------------------------------
 
     /**
@@ -376,8 +376,9 @@ public:
 
     /**
      * @brief The command QAction for @p commandId; created lazily and owned by the window.
-     * @details The QAction mirrors QcwCommandInfo (text, icon, shortcut, checkable) and the
-     * resolved handler (enabled, visible, checked). It is the action menus, toolbars and
+     * @details The QAction mirrors QcwCommandInfo (text, icon, checkable), the active sequences
+     * resolved by QcwShortcutRegistry and the resolved handler (enabled, visible, checked). It is
+     * the action menus, toolbars and
      * shortcuts share, and triggering it runs the command with this window as its target.
      * Returns nullptr when @p commandId is not registered.
      */

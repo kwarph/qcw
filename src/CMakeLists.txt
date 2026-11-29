@@ -39,6 +39,7 @@ target_sources(${TARGET}
         theming/QcwThemeUtils.cpp
 
         widgets/QcwClickableLabel.cpp
+        widgets/QcwColumnMeta.cpp
         widgets/QcwFixedRowHeightItemDelegate.cpp
         widgets/QcwNavigationContentDialog.cpp
         widgets/QcwNavigationContentWidget.cpp
@@ -47,9 +48,14 @@ target_sources(${TARGET}
         widgets/QcwOverlayScrollBarAttacher.cpp
         widgets/QcwOverlayScrollBarUtils.cpp
         widgets/QcwSplitter.cpp
+        widgets/QcwTableModel.cpp
+        widgets/QcwTableProxyModel.cpp
+        widgets/QcwTableView.cpp
         widgets/QcwTreeItem.cpp
         widgets/QcwTreeModel.cpp
         widgets/QcwTreeProxyModel.cpp
+        widgets/QcwTreeView.cpp
+        widgets/QcwViewConfigureDialog.cpp
 
         workbench/QcwActionSetRegistry.cpp
         workbench/QcwAppearancePreferencesPage.cpp
@@ -61,12 +67,14 @@ target_sources(${TARGET}
         workbench/QcwContributionRegistry.cpp
         workbench/QcwContributionSorter.cpp
         workbench/QcwIdUtils.cpp
+        workbench/QcwKeysPreferencesPage.cpp
         workbench/QcwLambdaCommandHandler.cpp
         workbench/QcwNotificationPreferencesPage.cpp
         workbench/QcwPerspective.cpp
         workbench/QcwPerspectiveCreator.cpp
         workbench/QcwSavedPerspectives.cpp
         workbench/QcwServiceRegistry.cpp
+        workbench/QcwShortcutRegistry.cpp
         workbench/QcwStyledTabFolderRenderer.cpp
         workbench/QcwTopicRegistry.cpp
         workbench/QcwTopicService.cpp
@@ -125,7 +133,9 @@ target_sources(${TARGET}
     FILE_SET headers_widgets TYPE HEADERS
         BASE_DIRS widgets
         FILES
+            widgets/QcwActionState.h
             widgets/QcwClickableLabel.h
+            widgets/QcwColumnMeta.h
             widgets/QcwFixedRowHeightItemDelegate.h
             widgets/QcwNavigationContentDialog.h
             widgets/QcwNavigationContentWidget.h
@@ -134,9 +144,15 @@ target_sources(${TARGET}
             widgets/QcwOverlayScrollBarAttacher.h
             widgets/QcwOverlayScrollBarUtils.h
             widgets/QcwSplitter.h
+            widgets/QcwTableDataType.h
+            widgets/QcwTableModel.h
+            widgets/QcwTableProxyModel.h
+            widgets/QcwTableView.h
             widgets/QcwTreeItem.h
             widgets/QcwTreeModel.h
             widgets/QcwTreeProxyModel.h
+            widgets/QcwTreeView.h
+            widgets/QcwViewConfigureDialog.h
 
     FILE_SET headers_workbench TYPE HEADERS
         BASE_DIRS workbench
@@ -153,12 +169,14 @@ target_sources(${TARGET}
             workbench/QcwContributionRegistry.h
             workbench/QcwContributionSorter.h
             workbench/QcwIdUtils.h
+            workbench/QcwKeysPreferencesPage.h
             workbench/QcwLambdaCommandHandler.h
             workbench/QcwNotificationPreferencesPage.h
             workbench/QcwPerspective.h
             workbench/QcwPerspectiveCreator.h
             workbench/QcwSavedPerspectives.h
             workbench/QcwServiceRegistry.h
+            workbench/QcwShortcutRegistry.h
             workbench/QcwStyledTabFolderRenderer.h
             workbench/QcwTopicRegistry.h
             workbench/QcwTopicService.h

@@ -31,7 +31,7 @@ wrong, and then the header documentation is updated in the same change.
 |---|---|
 | OS | Linux (x86_64) |
 | Compiler | `/usr/bin/clang++`, C++17 |
-| Qt | Qt 6.9+ (Widgets, Svg), CMake package at `/usr/lib/cmake/Qt6` |
+| Qt | Qt 6.10+ (Widgets, Svg), CMake package at `/usr/lib/cmake/Qt6` |
 | Build system | CMake 3.23+, Ninja, CTest |
 | Test harness | plain `main()` + `check()`, no QtTest; `QT_QPA_PLATFORM=offscreen` |
 | Test auto-close | `QCW_TEST_AUTOCLOSE=1` (set by CTest for every test) |

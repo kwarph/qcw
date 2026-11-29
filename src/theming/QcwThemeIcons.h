@@ -29,7 +29,10 @@ enum class Icon
     FolderMaximize, ///< Square used by the maximize button (codicon `chrome-maximize`).
     FolderRestore,  ///< Overlapping squares used by the restore button (codicon `chrome-restore`).
     FolderMinimize, ///< Horizontal line used by the minimize button (codicon `chrome-minimize`).
-    TabList         ///< Bulleted list used by the tab-list button (codicon `list-unordered`).
+    TabList,        ///< Bulleted list used by the tab-list button (codicon `list-unordered`).
+    ExpandAll,      ///< Tree action that expands every row (codicon `expand-all`).
+    CollapseAll,    ///< Tree action that collapses every row (codicon `collapse-all`).
+    Filter          ///< Funnel used by the tree filter action (codicon `filter`).
 };
 
 /**

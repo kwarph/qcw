@@ -23,7 +23,7 @@ QT_BEGIN_NAMESPACE
 namespace
 {
 
-constexpr int kIconCount = 8;
+constexpr int kIconCount = 11;
 
 // A pure WindowText stroke reads as harsh black on light palettes and harsh white on
 // dark ones; pulling it this far towards the surface colour keeps icons visible without
@@ -33,6 +33,7 @@ constexpr qreal kSurfaceBlend = 0.28;
 constexpr std::array<const char*, kIconCount> kIconFiles {
     "perspective.svg",     "view.svg",           "new_perspective.svg", "new_view.svg",
     "folder_maximize.svg", "folder_restore.svg", "folder_minimize.svg", "tab_list.svg",
+    "expand_all.svg",      "collapse_all.svg",   "filter.svg",
 };
 
 constexpr int iconIndex(qcw::Icon icon)

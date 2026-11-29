@@ -511,6 +511,41 @@ Those keep their own grammar:
 build/<project>/<buildId>
 ```
 
+### 4.15 Shortcut context and scheme ids
+
+Shortcut contexts are a separate, opaque namespace; they are not command/menu path ids and the
+`QcwShortcutRegistry` never parses their text.
+
+**Context format**
+
+```text
+window
+view
+view:<viewType>
+```
+
+- `window` is the root; `view` is its child; `view:<viewType>` is a child of `view`.
+- The parent link is explicit in `QcwShortcutContext::parentId`; the colon inside
+  `view:<viewType>` is part of a single opaque token, not a path separator.
+- A context id must not contain whitespace, control characters or `@` (the settings-key
+  separator). Register a view-type context with `QcwShortcutRegistry::viewContextId(type)`.
+- `actionSet:<id>` is reserved for a later multi-axis extension and is not active in Phase 1.
+
+**Scheme ids**
+
+- The built-in scheme id is `default` and is reserved.
+- A user scheme id is generated from its display name as `scheme-<slug>`; the numeric suffix keeps
+  it unique. The display name is stored separately and can be renamed without moving bindings.
+
+**Examples**
+
+```text
+window
+view
+view:demo.ProjectView
+scheme-my-keys
+```
+
 ---
 
 ## 5. Telling the kinds apart

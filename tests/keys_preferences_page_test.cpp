@@ -1,0 +1,157 @@
+// SPDX-FileCopyrightText: 2026 Cheng Lei <kwarph@users.noreply.github.com>
+// SPDX-License-Identifier: BSD-3-Clause
+
+// Checks the Keys preferences page: catalog rows, quick filter, selection detail and Unbind.
+
+#include "QcwCommandRegistry.h"
+#include "QcwKeysPreferencesPage.h"
+#include "QcwSettings.h"
+#include "QcwShortcutRegistry.h"
+#include "QcwTableView.h"
+
+#include <QApplication>
+#include <QComboBox>
+#include <QKeySequenceEdit>
+#include <QLineEdit>
+#include <QPushButton>
+#include <QSettings>
+#include <QTemporaryDir>
+
+#include <cstdio>
+
+namespace
+{
+
+int failures = 0;
+
+void check(bool ok, const char* what, const QString& detail = {})
+{
+    std::fprintf(stderr, "%s %s%s%s\n", ok ? "ok  " : "FAIL", what, detail.isEmpty() ? "" : " - ",
+                 detail.isEmpty() ? "" : qUtf8Printable(detail));
+    if (!ok)
+    {
+        ++failures;
+    }
+}
+
+void settle()
+{
+    for (int i = 0; i < 5; ++i)
+    {
+        QCoreApplication::processEvents();
+    }
+}
+
+void registerCommand(const char* id, const char* label, const QKeySequence& shortcut)
+{
+    QcwCommandInfo info;
+    info.id = QString::fromLatin1(id);
+    info.category = QStringLiteral("Test");
+    info.label = QString::fromLatin1(label);
+    info.defaultShortcut = shortcut;
+    commandRegistry->registerCommand(info);
+}
+
+QPushButton* buttonWithText(QWidget* parent, const QString& text)
+{
+    for (auto* button : parent->findChildren<QPushButton*>())
+    {
+        if (button->text() == text)
+        {
+            return button;
+        }
+    }
+    return nullptr;
+}
+
+} // namespace
+
+int main(int argc, char* argv[])
+{
+    QApplication app { argc, argv };
+
+    QTemporaryDir directory;
+    if (!directory.isValid())
+    {
+        std::fprintf(stderr, "FAIL no temporary directory\n");
+        return 1;
+    }
+
+    const auto settingsPath = directory.filePath(QStringLiteral("QcwSettings.ini"));
+    QcwSettings::initialize([settingsPath]
+    {
+        return QSettings { settingsPath, QSettings::IniFormat };
+    });
+
+    registerCommand("Test/KeysSave", "Keys Save", QKeySequence { QStringLiteral("Ctrl+S") });
+    registerCommand("Test/KeysClose", "Keys Close", QKeySequence { QStringLiteral("Ctrl+W") });
+    shortcutRegistry->reload();
+
+    QcwKeysPreferencesPage page;
+    page.loadSettings();
+    settle();
+
+    check(page.settingsGroup() == QStringLiteral("general/keys"), "the page owns the general/keys group");
+    check(page.name() == QStringLiteral("Keys"), "the page is named Keys");
+
+    auto* table = page.findChild<QcwTableView*>(QStringLiteral("keysTable"));
+    check(table != nullptr, "the Keys page uses a QcwTableView");
+    if (!table)
+    {
+        return 1;
+    }
+
+    check(table->model() && table->model()->rowCount() >= 2, "the table lists the catalogued commands");
+    check(page.matchesFilter(QStringLiteral("Keys Save")), "matchesFilter finds a command by label");
+
+    auto* filter = page.findChild<QLineEdit*>(QStringLiteral("keysFilterEdit"));
+    check(filter != nullptr, "the quick filter exists");
+    filter->setText(QStringLiteral("Keys Save"));
+    settle();
+    check(table->model()->rowCount() == 1, "the quick filter narrows the table");
+
+    filter->clear();
+    settle();
+
+    auto* schemeCombo = page.findChild<QComboBox*>(QStringLiteral("keysSchemeCombo"));
+    check(schemeCombo && schemeCombo->count() == 1 &&
+              schemeCombo->currentData().toString() == QStringLiteral("default"),
+          "the scheme selector starts with Default");
+
+    // Select the Keys Save row and unbind it through the detail panel.
+    int saveRow = -1;
+    for (int row = 0; row < table->model()->rowCount(); ++row)
+    {
+        if (table->model()->index(row, 0).data().toString() == QStringLiteral("Keys Save"))
+        {
+            saveRow = row;
+            break;
+        }
+    }
+    check(saveRow >= 0, "the Save command row is found");
+    table->setCurrentIndex(table->model()->index(saveRow, 0));
+    settle();
+
+    auto* bindingEdit = page.findChild<QKeySequenceEdit*>();
+    check(bindingEdit && bindingEdit->isEnabled(), "selecting a row enables the binding editor");
+
+    auto* unbind = buttonWithText(&page, QStringLiteral("Unbind Command"));
+    check(unbind && unbind->isEnabled(), "the Unbind Command button is available");
+    if (unbind)
+    {
+        unbind->click();
+        settle();
+    }
+
+    check(shortcutRegistry->bindings(QStringLiteral("Test/KeysSave"), QStringLiteral("window")).isEmpty(),
+          "Unbind removes the selected default binding");
+    check(shortcutRegistry->hasOverride(QStringLiteral("Test/KeysSave"), QStringLiteral("window")),
+          "Unbind stores an explicit tombstone over the default");
+
+    check(shortcutRegistry->resetCommand(QStringLiteral("Test/KeysSave")), "the test cleans the override it created");
+    commandRegistry->unregisterCommand(QStringLiteral("Test/KeysSave"));
+    commandRegistry->unregisterCommand(QStringLiteral("Test/KeysClose"));
+
+    std::fprintf(stderr, "%s (%d failure(s))\n", failures == 0 ? "PASS" : "FAIL", failures);
+    return failures == 0 ? 0 : 1;
+}

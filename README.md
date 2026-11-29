@@ -6,7 +6,7 @@ needs: a workbench that restores and saves sessions, windows that switch between
 tab folders that dock, float and minimize, and plugins that contribute views and layouts. An
 application starts from a working shell and adds its own features as plugins.
 
-- C++17, Qt 6.9+ (Widgets, Svg), CMake 3.23+
+- C++17, Qt 6.10+ (Widgets, Svg), CMake 3.23+
 - Library target `qcommonworkbench`, version 2.0.0
 - Docking widgets come from the companion **qcw-docking** library (`QCWDOCK::qcwdocking`), bundled as a git submodule
 - BSD-3-Clause
@@ -19,14 +19,14 @@ application starts from a working shell and adds its own features as plugins.
 | Perspectives | Named folder arrangements per window; the dummy perspective for views outside any perspective; a shared folder that survives perspective switches; save, reset and close commands; a saved-perspective store |
 | Docking | The qcw-docking companion library: splitter tree of tab folders with drag-and-drop between them, detach-to-float, minimize to window-edge fast-view tool bars, maximize, placeholders, and XML layout state; usable on its own in a plain `QMainWindow` |
 | Views | `QcwView` identity and re-creation through creators, per-view command handlers, status bar widget, top-right view tool bar, published topics, and an asynchronous close protocol for unsaved work |
-| Menus and commands | A command catalog, declarative menu contributions with ordering and separators, handlers resolved per view, perspective, window or process, a searchable command palette, and action sets a perspective can hide as a group |
+| Menus and commands | A command catalog, declarative menu contributions with ordering and separators, handlers resolved per view, perspective, window or process, a searchable command palette, action sets a perspective can hide as a group, and user-configurable key bindings with schemes and When contexts |
 | Plugins | `QcwViewCreator` and `QcwPerspectiveCreator` interfaces, plus any `QcwPlugin` subclass for non-UI capabilities; a metadata macro pair, a loader and a manager; plugins never link to one another |
 | Persistence | Window state files, per-view `extraState`, saved perspectives, and a `QSettings` provider owned by the workbench |
 | Theming | Palette themes, application CSS, per-widget theme files, window styles (Framed, Cards), theme icons; Light and Dark themes ship with the library |
-| Preferences | A page registry, a preferences dialog, and built-in Appearance (theme, language, font) and Notifications pages |
+| Preferences | A page registry, a preferences dialog, and built-in Appearance (theme, language, font), Notifications and Keys pages |
 | Notifications | Stacked notification cards with levels, actions, timeouts and link handling |
 | Interaction | Process-wide services plus window- and application-scoped topics with cached state and synchronous delivery |
-| Utilities | Logger with file and sinks, splitter, filterable list, tree proxy model, fixed-row-height delegate |
+| Utilities | Logger with file and sinks, splitter, filterable list, tree and table views with context-menu actions and state, tree proxy model, table model/proxy, fixed-row-height delegate |
 
 ## Concepts
 
@@ -83,7 +83,7 @@ are registered by `QcwWorkbench::initialize()`, and the docking headers install 
 
 ## Build and run
 
-Requirements: a C++17 compiler, CMake 3.23+, and the Qt 6.9+ Widgets and Svg development packages.
+Requirements: a C++17 compiler, CMake 3.23+, and the Qt 6.10+ Widgets and Svg development packages.
 Clone with the submodule, or fetch it afterwards:
 
 ```sh
@@ -591,9 +591,34 @@ the demo asks `commandAction(id)` for each id and adds what it returns, so a too
 the matching menu item can never disagree about label, icon or enabled state.
 
 Everything the catalog lists reaches the command palette — **Ctrl+Shift+P** or **Window > Command
-Palette…** — grouped by category and searchable over label, description and shortcut, whether or
+Palette…** — grouped by category and searchable over label, description and shortcuts, whether or
 not a menu places it. A command with no handler is listed greyed out and cannot be selected, which
 is how a user finds a command whose view is not open.
+
+### Key bindings
+
+`QcwCommandInfo::defaultShortcut` is the declared default, not the final binding. **Preferences >
+General > Keys** lists every catalogued command with its active sequences and lets the user
+change, clear, restore or duplicate a binding, switch the `When` context (`Window`, `View` or a
+concrete view type), choose a key scheme, and see the `U` (user override) and `C` (conflict)
+flags. Edits apply to every open window immediately.
+
+```cpp
+// A plugin declares a default; the user can override it later in the Keys page.
+info.defaultShortcut = QKeySequence::Open;
+```
+
+The user layer lives in `QcwShortcutRegistry` and is stored under `general/keys` in
+`QcwSettings`: named schemes, per-context overrides and explicit unbinds. A deeper active context
+wins over an ancestor; a same-depth duplicate is dropped for both commands and reported. The
+resolved list is applied to the window's command `QAction`s, so a command may have more than one
+active sequence and a view-specific binding only answers while that view is current.
+
+`QcwTableView` and `QcwTreeView` context-menu actions are local actions, not commands: an
+application that wants one of them in the Keys page registers a command whose handler runs the
+widget action. The design and the full storage/API contract are in
+[`docs/qcw-key-bindings-design.md`](docs/qcw-key-bindings-design.md); the table/tree widgets are
+described in [`docs/qcw-table-tree-views-design.md`](docs/qcw-table-tree-views-design.md).
 
 ### Command and contribution id naming
 
@@ -874,8 +899,8 @@ void MyViewCreator::doRegisterContributions()
 }
 ```
 
-`QcwWorkbench` registers the built-in Appearance page (theme, UI language, UI font) and
-Notifications page. A page reads and writes through `QcwPreferencesPage::settings()`, which
+`QcwWorkbench` registers the built-in Appearance page (theme, UI language, UI font),
+Notifications page and Keys page. A page reads and writes through `QcwPreferencesPage::settings()`, which
 returns a fresh `QSettings` by value; without an installed provider it falls back to
 `QcwSettings::get()`. `QcwWorkbench::initialize()` installs an INI provider under the
 application's config directory unless the application installed one first. The demo's
@@ -1067,6 +1092,14 @@ runs on the thread that logged, so a sink that touches widgets must marshal the 
 - `QcwSplitter` — a `QSplitter` whose handle paints a visible sunken groove, used by the
   preferences widget.
 - `QcwTreeProxyModel` — recursive filter proxy for a `QAbstractItemModel` tree.
+- `QcwTableView` — a plain `QTableView` with a context menu, standard actions, column
+  configuration, CSV export and column/header state. Its actions are local (like a text
+  editor's context menu); an application maps the ones it wants into commands.
+- `QcwTreeView` — a plain `QTreeView` with a top filter bar, expansion actions, a filter
+  action and expansion state.
+- `QcwTableModel` / `QcwTableProxyModel` / `QcwTableDataType` / `QcwColumnMeta` — the column
+  schema base, its typed filter/sort proxy and the saved column metadata.
+- `QcwViewConfigureDialog` — the column visibility/order dialog used by `QcwTableView`.
 - `QcwFixedRowHeightItemDelegate` — a constant row height regardless of font or icon.
 - `QcwClickableLabel` — a `QLabel` that emits `clicked` and `doubleClicked` for left-button
   clicks, for captions that act as links.
@@ -1093,8 +1126,8 @@ src/preferences/    page contract, registry, dialog
 src/theming/        theme manager, widget themes, theme utilities and icons
 src/widgets/        reusable widgets and models
 src/workbench/      workbench, window, perspective, view, creators, commands and their
-                    handlers, contributions and action sets, service registry, topic service
-                    and registry, window styler
+                    handlers, contributions and action sets, key binding registry and Keys
+                    page, service registry, topic service and registry, window styler
 third_party/qcw-docking/
                     the docking submodule: tab folders, containers, floating folders,
                     fast-view tool bars, renderers

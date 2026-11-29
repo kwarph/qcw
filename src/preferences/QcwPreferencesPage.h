@@ -46,8 +46,9 @@ QT_BEGIN_NAMESPACE
  * lives; pages owned by QcwPreferencesManager live until the process exits, so capture a path
  * or other long-lived value rather than a project object.
  *
- * A page that edits process-wide state — QcwAppearancePreferencesPage and
- * QcwNotificationPreferencesPage are the built-in examples — keeps its settings process-wide,
+ * A page that edits process-wide state — QcwAppearancePreferencesPage,
+ * QcwNotificationPreferencesPage and QcwKeysPreferencesPage are the built-in examples — keeps its
+ * settings process-wide,
  * directly or through its manager, and therefore ignores the widget's provider.
  *
  * @note Pages apply their changes as the user edits them; there is no Apply or Cancel step.

@@ -8,5 +8,8 @@
         <file alias="folder_restore.svg">icons/folder_restore.svg</file>
         <file alias="folder_minimize.svg">icons/folder_minimize.svg</file>
         <file alias="tab_list.svg">icons/tab_list.svg</file>
+        <file alias="expand_all.svg">icons/expand_all.svg</file>
+        <file alias="collapse_all.svg">icons/collapse_all.svg</file>
+        <file alias="filter.svg">icons/filter.svg</file>
     </qresource>
 </RCC>

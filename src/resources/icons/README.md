@@ -1,6 +1,6 @@
 # Built-in workbench icons
 
-The eight SVGs in this directory are Microsoft's [Codicons](https://github.com/microsoft/vscode-codicons),
+The eleven SVGs in this directory are Microsoft's [Codicons](https://github.com/microsoft/vscode-codicons),
 the same artwork gusu ships for its own icons. Keeping one icon family means the workbench chrome and
 the application's tool bars share a 16x16 grid, stroke weight and corner treatment.
 
@@ -14,6 +14,9 @@ the application's tool bars share a 16x16 grid, stroke weight and corner treatme
 | `folder_restore.svg` (`FolderRestore`) | `chrome-restore` |
 | `folder_minimize.svg` (`FolderMinimize`) | `chrome-minimize` |
 | `tab_list.svg` (`TabList`) | `list-unordered` |
+| `expand_all.svg` (`ExpandAll`) | `expand-all` |
+| `collapse_all.svg` (`CollapseAll`) | `collapse-all` |
+| `filter.svg` (`Filter`) | `filter` |
 
 The file names follow `qcw::Icon` rather than codicons, so `QcwThemeIcons` keeps a stable
 resource path per enum value; the table above is the mapping to re-apply when the artwork is

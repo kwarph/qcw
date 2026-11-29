@@ -23,6 +23,7 @@
 #include "QcwCommandPalette.h"
 #include "QcwActionSetRegistry.h"
 #include "QcwCommandRegistry.h"
+#include "QcwShortcutRegistry.h"
 #include "QcwContributionRegistry.h"
 #include "QcwContributionSorter.h"
 #include "QcwWindowActionIds.h"
@@ -450,6 +451,9 @@ public:
 
     void refreshCommandAction(const QString& commandId);
     void refreshAllCommandActions();
+    QStringList activeShortcutContexts() const;
+    QList<QKeySequence> activeShortcutsFor(const QString& commandId) const;
+    void syncCommandShortcuts();
     void dropHandlerConnections(const QString& commandId);
     void connectViewHandlers(QcwView* view);
     void disconnectViewHandlers();
@@ -472,7 +476,6 @@ public:
     /// True the first time @p actionSetId is reported, so one bad id cannot print a line per rebuild.
     bool firstWarningAbout(const QString& actionSetId);
     void registerBuiltinWindowHandlers();
-    void createShortcutCommandActions();
     void pruneCommandActions();
     void syncCommandActionLabels();
     void scheduleRebuild();
@@ -527,6 +530,7 @@ public:
     QMap<QString, HandlerConnections> handlerConnections;
     QList<QMetaObject::Connection> viewHandlerConnections;
     QMap<QString, QAction*> commandQactions;
+    QSet<QString> shortcutActions;
     bool rebuildScheduled { false };
     // The action set ids this window has already reported as unregistered, so one typo is one
     // warning rather than one per rebuild. See QcwContributionSorter's note on purity for why the
@@ -1198,10 +1202,12 @@ QAction* QcwWindow::commandAction(const QString& commandId)
     action->setCheckable(info->checkable);
     action->setShortcutContext(Qt::WindowShortcut);
 
-    if (info->defaultShortcut != QKeySequence())
+    const auto sequences = impl->activeShortcutsFor(commandId);
+    action->setShortcuts(sequences);
+    if (!sequences.isEmpty())
     {
-        action->setShortcut(info->defaultShortcut);
         addAction(action);
+        impl->shortcutActions.insert(commandId);
     }
 
     connect(action, &QAction::triggered, this, [this, commandId]()
@@ -1887,11 +1893,26 @@ void QcwWindowPrivate::prepareActions()
     // waiting for, or takes away one a contribution still names.
     QObject::connect(commandRegistry, &QcwCommandRegistry::commandsChanged, owner, [this]()
     {
-        createShortcutCommandActions();
         pruneCommandActions();
         syncCommandActionLabels();
+        syncCommandShortcuts();
         refreshAllCommandActions();
         scheduleRebuild();
+    });
+
+    // A user binding or a scheme switch changes the sequences every window applies. The
+    // resolution is per window because the active view type is part of the context chain.
+    QObject::connect(shortcutRegistry, &QcwShortcutRegistry::shortcutsChanged, owner, [this]()
+    {
+        syncCommandShortcuts();
+    });
+    QObject::connect(shortcutRegistry, &QcwShortcutRegistry::schemesChanged, owner, [this]()
+    {
+        syncCommandShortcuts();
+    });
+    QObject::connect(shortcutRegistry, &QcwShortcutRegistry::contextsChanged, owner, [this]()
+    {
+        syncCommandShortcuts();
     });
 
     // Contributions arrive outside prepareActions() too: MainWindow adds its View menu
@@ -1903,7 +1924,7 @@ void QcwWindowPrivate::prepareActions()
         scheduleRebuild();
     });
 
-    createShortcutCommandActions();
+    syncCommandShortcuts();
 
     // The targets are deliberately not built here. A subclass registers its own tool bar for a
     // contribution target in its constructor body, which runs after this one, so building now
@@ -2102,8 +2123,7 @@ void QcwWindowPrivate::createPerspectiveToolBar()
     perspectiveActionGroup = new QActionGroup(perspectiveToolBar);
     perspectiveActionGroup->setExclusive(true);
 
-    perspectiveToolBar->addAction(
-        owner->commandAction(QString(QcwWindowActionIds::ActionOpenPerspective)));
+    perspectiveToolBar->addAction(owner->commandAction(QString(QcwWindowActionIds::ActionOpenPerspective)));
 
     perspectiveToolBar->addSeparator();
 
@@ -2278,16 +2298,66 @@ bool QcwWindowPrivate::firstWarningAbout(const QString& actionSetId)
     return true;
 }
 
-// A command with a default shortcut has to answer even when nothing contributes it: the shortcut
-// is the only way to reach it, and installing that shortcut is commandAction()'s job. Creating
-// those actions eagerly also covers commands registered after the window exists.
-void QcwWindowPrivate::createShortcutCommandActions()
+QStringList QcwWindowPrivate::activeShortcutContexts() const
 {
+    QStringList contexts { QStringLiteral("window") };
+    if (auto* view = owner->currentView())
+    {
+        contexts.append(QStringLiteral("view"));
+        if (!view->type().isEmpty())
+        {
+            contexts.append(QcwShortcutRegistry::viewContextId(view->type()));
+        }
+    }
+    return contexts;
+}
+
+QList<QKeySequence> QcwWindowPrivate::activeShortcutsFor(const QString& commandId) const
+{
+    return shortcutRegistry->resolvedShortcuts(activeShortcutContexts()).value(commandId);
+}
+
+// A command with an active shortcut has to answer even when nothing contributes it: the shortcut
+// is the only way to reach it. This pass also runs after a view switch or a binding change, so an
+// action gains or loses its window-level shortcut without being destroyed.
+void QcwWindowPrivate::syncCommandShortcuts()
+{
+    const auto resolved = shortcutRegistry->resolvedShortcuts(activeShortcutContexts());
+
     for (const auto& info : commandRegistry->commands())
     {
-        if (info.defaultShortcut != QKeySequence())
+        const auto sequences = resolved.value(info.id);
+        auto* action = commandQactions.value(info.id, nullptr);
+
+        if (sequences.isEmpty())
         {
-            owner->commandAction(info.id);
+            if (!action)
+            {
+                continue;
+            }
+
+            action->setShortcut(QKeySequence());
+            if (shortcutActions.remove(info.id))
+            {
+                owner->removeAction(action);
+            }
+            continue;
+        }
+
+        if (!action)
+        {
+            action = owner->commandAction(info.id);
+        }
+        if (!action)
+        {
+            continue;
+        }
+
+        action->setShortcuts(sequences);
+        if (!shortcutActions.contains(info.id))
+        {
+            owner->addAction(action);
+            shortcutActions.insert(info.id);
         }
     }
 }
@@ -2306,6 +2376,7 @@ void QcwWindowPrivate::pruneCommandActions()
             continue;
         }
 
+        shortcutActions.remove(it.key());
         it.value()->deleteLater();
         it = commandQactions.erase(it);
     }
@@ -2324,15 +2395,6 @@ void QcwWindowPrivate::syncCommandActionLabels()
         it.value()->setText(info->label);
         it.value()->setIcon(info->icon);
         it.value()->setCheckable(info->checkable);
-
-        if (info->defaultShortcut != QKeySequence())
-        {
-            it.value()->setShortcut(info->defaultShortcut);
-        }
-        else
-        {
-            it.value()->setShortcut(QKeySequence());
-        }
     }
 }
 
@@ -3321,6 +3383,7 @@ void QcwWindowPrivate::handleCurrentViewChanged(QcwPerspective* perspective)
 
     connectViewHandlers(view);
     refreshAllCommandActions();
+    syncCommandShortcuts();
 
     emit owner->currentViewChanged(view);
 }

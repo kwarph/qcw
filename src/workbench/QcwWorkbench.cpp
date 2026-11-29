@@ -9,6 +9,7 @@
 #include "QcwWindow.h"
 #include "QcwWindowStyler.h"
 #include "QcwSettings.h"
+#include "QcwShortcutRegistry.h"
 #include "QcwSavedPerspectives.h"
 #include "QcwPluginLoader.h"
 #include "QcwThemeManager.h"
@@ -22,6 +23,7 @@
 #include "QcwPreferencesManager.h"
 #include "QcwAppearancePreferencesPage.h"
 #include "QcwNotificationPreferencesPage.h"
+#include "QcwKeysPreferencesPage.h"
 #include "QcwDefaultTabFolderRenderer.h"
 #include "QcwStyledTabFolderRenderer.h"
 #include "QcwTabFolderRenderer.h"
@@ -279,6 +281,11 @@ bool QcwWorkbench::initialize(const QString& appName,
     // windows create their UI.
     QcwAppearancePreferencesPage::applyStoredSettings();
 
+    // The user's key bindings must be in place before plugins register commands and windows
+    // create their command actions. reload() is explicit; a standalone QcwWindow does not read
+    // the developer's real settings by accident.
+    shortcutRegistry->reload();
+
     auto appDir = QApplication::applicationDirPath();
     QApplication::addLibraryPath(appDir);
 
@@ -518,6 +525,12 @@ void QcwWorkbench::registerPreferencesPages()
     }
 
     page = new QcwNotificationPreferencesPage;
+    if (!preferencesManager->registerPage(page))
+    {
+        delete page;
+    }
+
+    page = new QcwKeysPreferencesPage;
     if (!preferencesManager->registerPage(page))
     {
         delete page;

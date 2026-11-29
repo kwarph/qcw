@@ -762,13 +762,19 @@ Each command has one command QAction per window:
 QAction* QcwWindow::commandAction(const QString& commandId);
 ```
 
-- The shortcut comes from `QcwCommandInfo::defaultShortcut`;
+- The default binding comes from `QcwCommandInfo::defaultShortcut`, interpreted in the
+  `window` context;
+- `QcwShortcutRegistry` resolves the active `window → view → view:<type>` chain into the
+  sequences the action carries; a user scheme may override, add or unbind them, and the action
+  may have more than one active sequence;
 - Triggering calls `executeCommand(commandId)`;
 - The enabled state comes from `resolveHandler(id)->isEnabled()`;
-- Refreshed on handler `stateChanged()` and current view changes;
+- Refreshed on handler `stateChanged()`, current view changes and `shortcutsChanged()`;
 - Menu items and toolbar buttons reuse the QAction directly to synchronize text / icon / enabled.
 
 UI-less commands also get a QAction added with `addAction()` on the window so their shortcut works.
+The user layer and its Keys page are described in
+[`qcw-key-bindings-design.md`](qcw-key-bindings-design.md).
 
 ---
 

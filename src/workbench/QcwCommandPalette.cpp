@@ -41,7 +41,7 @@ struct PaletteEntry
     QString id;
     QString label;
     QString description;
-    QKeySequence shortcut;
+    QList<QKeySequence> shortcuts;
     QAction* action { nullptr };
 };
 
@@ -226,7 +226,9 @@ void QcwCommandPalettePrivate::buildCommands()
         {
             const auto category = info.category.isEmpty() ? QcwCommandPalette::tr("Application") : info.category;
             auto* action = window->commandAction(info.id);
-            groups[category].append({ info.id, info.label, info.description, info.defaultShortcut, action });
+            const QList<QKeySequence> defaultShortcuts =
+                info.defaultShortcut.isEmpty() ? QList<QKeySequence> {} : QList<QKeySequence> { info.defaultShortcut };
+            groups[category].append({ info.id, info.label, info.description, defaultShortcuts, action });
         }
     }
 
@@ -252,9 +254,16 @@ void QcwCommandPalettePrivate::buildCommands()
         for (const auto& entry : group.value())
         {
             const auto label = entry.label.isEmpty() ? entry.id : entry.label;
-            const auto shortcut =
-                entry.action && !entry.action->shortcut().isEmpty() ? entry.action->shortcut() : entry.shortcut;
-            const auto shortcutText = shortcut.toString(QKeySequence::NativeText);
+            const auto shortcuts = entry.action ? entry.action->shortcuts() : entry.shortcuts;
+            QStringList shortcutTexts;
+            for (const auto& shortcut : shortcuts)
+            {
+                if (!shortcut.isEmpty())
+                {
+                    shortcutTexts.append(shortcut.toString(QKeySequence::NativeText));
+                }
+            }
+            const auto shortcutText = shortcutTexts.join(QStringLiteral(", "));
 
             auto* nameItem = new QStandardItem { label };
             nameItem->setEditable(false);

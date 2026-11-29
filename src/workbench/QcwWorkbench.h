@@ -93,7 +93,8 @@ public:
      * provider and both directories are derived from it. It then installs the workbench's INI
      * settings provider (unless the application installed one first), creates the directories,
      * prunes old log files, installs QcwLogger, initializes the theme manager, applies the
-     * stored appearance settings (UI language, font and followed system theme), adds the
+     * stored appearance settings (UI language, font and followed system theme), reloads the
+     * shortcut registry, adds the
      * executable directory to the library path, loads plugins, enables shortcut mnemonics in
      * context menus, registers the standard global command handlers and connects the aboutToQuit
      * handler that performs the shutdown.
@@ -243,7 +244,7 @@ protected:
     /**
      * @brief Registers the workbench's built-in preferences pages.
      * @details Called once from start(), after registerFolderRendererCreators(). The default registers
-     * the Appearance and Notifications pages. An override that wants those entries must call
+     * the Appearance, Notifications and Keys pages. An override that wants those entries must call
      * the base implementation.
      */
     virtual void registerPreferencesPages();

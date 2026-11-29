@@ -1,0 +1,141 @@
+// SPDX-FileCopyrightText: 2026 Cheng Lei <kwarph@users.noreply.github.com>
+// SPDX-License-Identifier: BSD-3-Clause
+
+// Checks the plain QcwTreeView: model wiring, filter bar, standard actions, action-state
+// overrides, the filter-handler hook and the expansion-state round-trip.
+
+#include "QcwTreeProxyModel.h"
+#include "QcwTreeView.h"
+
+#include <QAction>
+#include <QApplication>
+#include <QLineEdit>
+#include <QMenu>
+#include <QStandardItemModel>
+#include <QVariantList>
+
+#include <cstdio>
+
+namespace
+{
+
+int failures = 0;
+
+void check(bool ok, const char* what, const QString& detail = {})
+{
+    std::fprintf(stderr, "%s %s%s%s\n", ok ? "ok  " : "FAIL", what, detail.isEmpty() ? "" : " - ",
+                 detail.isEmpty() ? "" : qUtf8Printable(detail));
+    if (!ok)
+    {
+        ++failures;
+    }
+}
+
+void settle()
+{
+    for (int i = 0; i < 5; ++i)
+    {
+        QCoreApplication::processEvents();
+    }
+}
+
+QStandardItemModel* makeTree(QObject* parent)
+{
+    auto* model = new QStandardItemModel { parent };
+    auto* root = new QStandardItem { QStringLiteral("root") };
+    auto* alpha = new QStandardItem { QStringLiteral("alpha") };
+    alpha->appendRow(new QStandardItem { QStringLiteral("alpha-child") });
+    root->appendRow(alpha);
+    root->appendRow(new QStandardItem { QStringLiteral("beta") });
+    model->appendRow(root);
+    return model;
+}
+
+} // namespace
+
+int main(int argc, char* argv[])
+{
+    QApplication app { argc, argv };
+
+    auto* model = makeTree(&app);
+    QcwTreeProxyModel proxy;
+    proxy.setSourceModel(model);
+
+    QcwTreeView view;
+    view.resize(480, 360);
+    view.show();
+    check(view.setModels(model, &proxy), "the tree view accepts the model pair");
+    settle();
+
+    check(view.model() == &proxy, "the view installs the proxy");
+    check(view.sourceModel() == model, "the source model is exposed");
+    check(view.proxyModel() == &proxy, "the proxy is exposed");
+    check(view.filterEdit() != nullptr && view.filterEdit()->objectName() == QStringLiteral("filterEdit"),
+          "the filter edit keeps its object name");
+
+    for (const auto& id : { QcwTreeActionIds::ExpandAll, QcwTreeActionIds::CollapseAll, QcwTreeActionIds::Filter,
+                            QcwTreeActionIds::ShowFilterBar })
+    {
+        check(view.action(id) != nullptr, "the standard tree action exists", QString::fromLatin1(id.data()));
+    }
+
+    QAction* showFilterBar = view.action(QcwTreeActionIds::ShowFilterBar);
+    check(showFilterBar && view.contextMenu()->actions().contains(showFilterBar),
+          "the standard action is in the context menu");
+    check(!view.isFilterBarVisible(), "the filter bar starts hidden by default");
+
+    view.setFilterBarVisible(true);
+    settle();
+    check(view.isFilterBarVisible() && showFilterBar->isChecked(), "the filter bar can be shown");
+    check(view.filterEdit()->isVisible(), "the filter edit is visible with the bar");
+
+    auto* filterBar = view.findChild<QWidget*>(QStringLiteral("filterBar"));
+    check(filterBar && filterBar->geometry().bottom() <= view.viewport()->geometry().top(),
+          "the filter bar sits in the reserved top margin");
+
+    view.filterEdit()->setText(QStringLiteral("alpha"));
+    settle();
+    check(proxy.filterText() == QStringLiteral("alpha"), "typing in the filter bar updates the proxy");
+    view.filterEdit()->clear();
+    settle();
+
+    QAction* expandAll = view.action(QcwTreeActionIds::ExpandAll);
+    QAction* collapseAll = view.action(QcwTreeActionIds::CollapseAll);
+    expandAll->trigger();
+    settle();
+    check(view.isExpanded(proxy.index(0, 0)), "Expand All expands the root");
+
+    const auto state = view.saveState();
+    const auto savedPaths = state.value(QStringLiteral("expandedPaths")).toList();
+    check(!savedPaths.isEmpty(), "saveState records the expanded paths");
+    collapseAll->trigger();
+    check(!view.isExpanded(proxy.index(0, 0)), "Collapse All collapses the root");
+    view.restoreState(state);
+    check(view.isExpanded(proxy.index(0, 0)), "restoreState re-expands the saved path");
+
+    bool filterHandlerRan = false;
+    view.setFilterHandler([&filterHandlerRan]
+    {
+        filterHandlerRan = true;
+    });
+    view.action(QcwTreeActionIds::Filter)->trigger();
+    check(filterHandlerRan, "the filter handler receives the Filter action");
+
+    check(view.setActionState(QcwTreeActionIds::ExpandAll, qcw::ActionState::Hidden),
+          "setActionState accepts a standard action");
+    check(!expandAll->isVisible(), "a hidden action is hidden");
+    view.setActionState(QcwTreeActionIds::ExpandAll, qcw::ActionState::Enabled);
+    check(expandAll->isVisible(), "restoring the state shows the action again");
+
+    auto* secondModel = makeTree(&app);
+    QcwTreeProxyModel secondProxy;
+    secondProxy.setSourceModel(secondModel);
+    view.filterEdit()->setText(QStringLiteral("alpha"));
+    check(view.setModels(secondModel, &secondProxy), "the tree view accepts a second model pair");
+    settle();
+    check(view.filterEdit()->text().isEmpty(), "switching models clears the filter text");
+    check(view.model() == &secondProxy, "the second proxy is installed");
+
+    std::fprintf(stderr, "%s (%d failure(s))\n", failures == 0 ? "PASS" : "FAIL", failures);
+    return failures == 0 ? 0 : 1;
+}
