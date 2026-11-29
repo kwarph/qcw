@@ -84,6 +84,18 @@ int main(int argc, char* argv[])
           "the standard action is in the context menu");
     check(!view.isFilterBarVisible(), "the filter bar starts hidden by default");
 
+    // A composing view can lend the widget its own menu; the widget appends its standard
+    // entries after the host's actions instead of replacing them.
+    QMenu hostMenu;
+    QAction* hostAction = hostMenu.addAction(QStringLiteral("Host Action"));
+    view.setContextMenu(&hostMenu);
+    check(view.contextMenu() == &hostMenu, "setContextMenu installs the host menu");
+    check(hostMenu.actions().first() == hostAction, "the host action keeps its position");
+    check(hostMenu.actions().contains(showFilterBar), "the standard action is appended to the host menu");
+    view.setContextMenu(nullptr);
+    check(view.contextMenu() != &hostMenu && view.contextMenu()->actions().contains(showFilterBar),
+          "clearing the host menu restores the widget menu");
+
     view.setFilterBarVisible(true);
     settle();
     check(view.isFilterBarVisible() && showFilterBar->isChecked(), "the filter bar can be shown");

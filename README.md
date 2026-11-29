@@ -609,11 +609,11 @@ is how a user finds a command whose view is not open.
 ### Key bindings
 
 `QcwCommandInfo::defaultShortcut` is the declared default, not the final binding. **Preferences >
-Keys** lists every catalogued command with its active sequences and lets the user
+Key Bindings** lists every catalogued command with its active sequences and lets the user
 change, clear, restore or duplicate a binding, switch the `When` context (`Window`, `View`, a
 concrete view type or an `actionSet:<id>`), choose a key scheme, and see the `U` (user override)
-and `C` (conflict) flags. `Filters...` narrows the table by command, binding, context, category,
-conflicts or user edits; `Export CSV...` writes a report of the active scheme. Edits apply to every
+and `C` (conflict) flags. The quick filter above the table narrows the rows by command, binding,
+context or category; `Export CSV...` writes a report of the active scheme. Edits apply to every
 open window immediately.
 
 ```cpp
@@ -621,7 +621,7 @@ open window immediately.
 info.defaultShortcut = QKeySequence::Open;
 ```
 
-The user layer lives in `QcwShortcutRegistry` and is stored under `general/keys` in
+The user layer lives in `QcwShortcutRegistry` and is stored under `keys` in
 `QcwSettings`: named schemes, per-context overrides, explicit unbinds and scheme inheritance. A
 deeper active context wins over an ancestor; view types and action sets are separate axes, so the
 same key can be bound per view and per debug/build action set; a same-depth duplicate is dropped
@@ -631,7 +631,7 @@ the source.
 
 `QcwKeyAssist` optionally shows a small overlay with the command name and its active sequences
 when a command was invoked from the keyboard or the mouse. Both triggers are off by default and
-are edited on the Keys page (`general/keys/keyAssist/keyboard` and `.../mouse`).
+are edited on the Keys page (`keys/keyAssist/keyboard` and `.../mouse`).
 
 `QcwTableView` and `QcwTreeView` context-menu actions are local actions, not commands: an
 application that wants one of them in the Keys page registers a command whose handler runs the

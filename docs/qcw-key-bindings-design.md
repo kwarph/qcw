@@ -437,23 +437,22 @@ scheme emits `schemesChanged()` and `shortcutsChanged()` after switching to `def
 
 ### 5.1 Layout
 
-All data lives below the `general/keys` store group. The page itself is registered under the
-top-level `keys` group, so moving it out of the General branch does not move existing bindings:
+All data lives below the top-level `keys` group, next to `appearance` and `notifications`:
 
 ```ini
-[general/keys]
+[keys]
 scheme=default
 
-[general/keys/schemes/default/bindings]
+[keys/schemes/default/bindings]
 File%2Fsave@window=["Ctrl+S"]
 File%2Fsave@view%3Ademo.TextEditor=["Ctrl+Shift+S"]
 Edit%2Fcopy@window=[]
 
-[general/keys/schemes/my-keys]
+[keys/schemes/my-keys]
 name=My Keys
 parent=default
 
-[general/keys/schemes/my-keys/bindings]
+[keys/schemes/my-keys/bindings]
 Edit%2Frename@view%3Ademo.ProjectView=["F2","Shift+F2"]
 ```
 
@@ -653,14 +652,14 @@ page is being edited. No live signal connection is needed.
 
 New class `QcwKeysPreferencesPage` in `src/workbench/`:
 
-- `settingsGroup()` → `"keys"` (the tree/registration identity; storage stays under `general/keys`)
-- `name()` → translated `"Keys"`
+- `settingsGroup()` → `"keys"` (the tree/registration identity; storage uses the same top-level `keys` group)
+- `name()` → translated `"Key Bindings"`
 - registered by `QcwWorkbench::registerPreferencesPages()` by default, after the Appearance and
   Notifications pages; an override that calls the base gets it, an override that replaces the
   base can leave it out.
 - The page is process-wide and uses `QcwSettings::get()`, not `QcwPreferencesPage::settings()`.
 
-The page is registered as a top-level **Keys** page, next to Appearance; it does not create a
+The page is registered as a top-level **Key Bindings** page, next to Appearance; it does not create a
 `General` parent. This deviates from the Eclipse reference deliberately.
 
 ### 7.2 Layout
@@ -678,7 +677,7 @@ Scheme: [Default ▼] [Manage Schemes... ▼]
 │ ...                  │ —           │ Window       │ ...      │      │
 └──────────────────────────────────────────────────────────────────────┘
 
-[Copy Command] [Unbind Command] [Restore Command]     [Filters...] [Export CSV...]
+[Copy Command] [Unbind Command] [Restore Command]                  [Export CSV...]
 
 Name:         Rename...                         Conflicts:
 Description:  Rename the selected item          ┌ Command       │ When          ┐
@@ -689,10 +688,9 @@ When:         [ Project View ▼        ]         └─────────
 [ ] Show key assist for mouse commands
 ```
 
-`Filters...` opens the advanced filter dialog; `Export CSV...` writes the active scheme's report.
-The table's context menu carries the built-in column filters plus **Quick Filter...**,
-**Advanced Filters...** and **Clear Filters**. The command buttons sit below the table, and the
-Conflicts table is beside the detail fields so the page uses the horizontal space.
+`Export CSV...` writes the active scheme's report. The table's context menu carries the built-in
+column filters plus **Quick Filter...** and **Clear Filters**. The command buttons sit below the
+table, and the Conflicts table is beside the detail fields so the page uses the horizontal space.
 
 ### 7.3 Table model
 
@@ -747,7 +745,6 @@ Edits apply immediately. There is no Apply button.
 | **Unbind Command** | Removes the selected sequence. If the cell's effective list becomes empty and the cell has a default, stores a tombstone; the row remains as `—` with `U`. |
 | **Restore Command** | Removes every user entry for the selected command in the active scheme, restoring its declared defaults. |
 | **Restore Defaults** | In the preferences dialog's action row; the page's `restoreDefaults()` clears every user entry of the active scheme after a confirmation. This is the destructive "remove all user changes" action. |
-| **Filters...** | Opens the advanced filter dialog. |
 | **Export CSV...** | Writes a report of the active scheme. |
 
 `Restore Defaults` must ask for confirmation because it affects every window and cannot be undone
@@ -766,24 +763,13 @@ from the page.
 - The page shows the active scheme name in the detail area's title or header so a screenshot always
   says which scheme is being edited.
 
-### 7.7 Filters and export
+### 7.7 Quick filter and export
 
-The advanced filter dialog:
-
-- command name contains;
-- binding text contains;
-- When contexts: a checkbox tree, where checking a parent includes its children;
-- categories: a checkbox list;
-- `Include unbound commands` (default on);
-- `Only conflicts`;
-- `Only user-modified`;
-- `Reset`, `OK`, `Cancel`.
-
-The quick filter and the advanced filter combine with AND. The filter state is kept in the page
-instance for the session; it is not persisted in `QcwSettings`.
+The quick filter is the `QLineEdit` above the table matching the searchable text described in
+§7.3. It is session state; it is not persisted in `QcwSettings`.
 
 `Export CSV...` writes every effective row of the active scheme (the report is independent of the
-quick/advanced filter) with UTF-8 BOM and quoted fields:
+quick filter) with UTF-8 BOM and quoted fields:
 
 `Command`, `Command ID`, `Binding`, `When`, `Category`, `Scheme`, `User`, `Conflict`.
 
@@ -830,7 +816,7 @@ Phase 1 because:
 - it is a learning aid, not part of the binding model.
 
 It is implemented with a frameless overlay near the bottom-right of the active window, settings
-under `general/keys/keyAssist/keyboard` and `.../mouse` (both default off), and an event filter on
+under `keys/keyAssist/keyboard` and `.../mouse` (both default off), and an event filter on
 `qApp` that records the last `KeyPress`/`MouseButtonPress` before `executeCommand()` runs. The Keys
 page owns the two checkboxes; `QcwKeyAssist` owns the overlay.
 
@@ -871,7 +857,7 @@ page owns the two checkboxes; `QcwKeyAssist` owns the overlay.
 | `shortcut_registry_test`, `window_shortcut_test`, `keys_preferences_page_test` | Done; all pass |
 | Translations for the new strings | Done |
 | Demo view contexts (`demo.ProjectView` / `demo.TextEditor`) | Done |
-| Advanced Filters dialog and session filter state | Done |
+| Advanced Filters dialog and session filter state | Removed; the quick filter remains |
 | CSV export report | Done |
 | Key assist overlay, settings and Keys-page switches | Done |
 | Action-set (`actionSet:<id>`) contexts and cross-axis conflicts | Done |
@@ -885,8 +871,8 @@ Implementation notes:
 - The registry additionally exposes `defaultShortcut()`, `hasOverride()`,
   `commandsUsing()` and `isContextAncestor()`; they are the diagnostics the page and the
   conflict tests use.
-- The stored scheme/context/binding format is exactly §5: `general/keys/scheme`,
-  `general/keys/schemes/<id>/name`, optional `.../parent`, and
+- The stored scheme/context/binding format is exactly §5: `keys/scheme`,
+  `keys/schemes/<id>/name`, optional `.../parent`, and
   `.../bindings/<encoded command>@<encoded context>` with a
   JSON array value.
 - A view type still activates its `view:<type>` context when an application has not registered
@@ -926,7 +912,7 @@ Phase 1 shipped in QCW 2.5.0; Phase 2 ships in QCW 2.6.0.
 
 ### 9.2 Phase 2 — management and learning features (shipped in 2.6.0)
 
-1. Advanced `Filters...` dialog and the filter state.
+1. ~~Advanced `Filters...` dialog and the filter state.~~ Removed; the quick filter remains.
 2. `Export CSV...`.
 3. Key assist, if it is still wanted after Phase 1.
 4. Multi-axis contexts: `actionSet:<id>` active while the current perspective lists the action
@@ -990,8 +976,8 @@ additive.
 - Copy Command adds a row; Unbind writes a tombstone; Restore Command clears the command.
 - Scheme combo switching and copy/rename/delete update the model.
 - Restore Defaults asks for confirmation (or is covered by calling `restoreDefaults()` directly).
-- The advanced Filters dialog writes the page filter; the proxy narrows on command, context,
-  category, conflicts and user-modified rows.
+- Quick Filter and Clear Filters are in the table's context menu; Clear Filters empties the
+  quick filter and restores every row.
 - CSV export writes the BOM, header and quoted rows.
 - The key-assist checkboxes persist the two settings.
 - The When combo lists a registered action-set context.

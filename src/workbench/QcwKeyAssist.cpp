@@ -16,8 +16,8 @@ QT_BEGIN_NAMESPACE
 namespace
 {
 
-constexpr QLatin1String keyboardSettingKey { "general/keys/keyAssist/keyboard" };
-constexpr QLatin1String mouseSettingKey { "general/keys/keyAssist/mouse" };
+constexpr QLatin1String keyboardSettingKey { "keys/keyAssist/keyboard" };
+constexpr QLatin1String mouseSettingKey { "keys/keyAssist/mouse" };
 constexpr int overlayLifetimeMs = 1800;
 
 QString keyText(const QKeySequence& sequence)

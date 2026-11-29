@@ -106,8 +106,26 @@ public:
     QcwTableModel* sourceModel() const;
     QcwTableProxyModel* proxyModel() const;
 
-    /// The menu built by the view; insert custom actions here.
+    /**
+     * @brief The menu a right click shows.
+     * @return The application-provided menu installed with setContextMenu(), or the view-owned
+     *         menu when none was installed.
+     */
     QMenu* contextMenu() const;
+
+    /**
+     * @brief Makes @p menu the menu a right click shows, instead of the view-owned menu.
+     * @param menu The host's menu; nullptr restores the view-owned menu.
+     *
+     * @details A view that composes this widget into a larger context menu installs that menu
+     * here so late additions and @c QMenu::aboutToShow handlers on the host menu still apply.
+     * The view appends its standard actions and separators to @p menu at the end, preserving
+     * their order; the view-owned menu keeps its own copy.
+     *
+     * Call it after the host has added its view-specific actions, so the standard entries stay
+     * at the bottom of the menu.
+     */
+    void setContextMenu(QMenu* menu);
 
     /// The standard action with @p actionId, or nullptr.
     QAction* action(const QLatin1String& actionId) const;

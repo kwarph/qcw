@@ -15,6 +15,8 @@
 
 QT_BEGIN_NAMESPACE
 
+class QcwShortcutRegistryPrivate;
+
 /**
  * @struct QcwShortcutContext
  * @brief One scope in which key bindings can participate.
@@ -93,7 +95,7 @@ struct QCW_EXPORT QcwKeyBinding
  * @brief The process-wide key binding store and resolver.
  *
  * @details The registry owns the user layer of the command shortcuts. It stores named schemes,
- * binding overrides and explicit unbinds, persists them under @c general/keys in
+ * binding overrides and explicit unbinds, persists them under @c keys in
  * @c QcwSettings, and resolves the sequences a window should apply for its active context chain.
  * The command catalog itself stays in @c QcwCommandRegistry; the declared
  * @c QcwCommandInfo::defaultShortcut is the @c window binding every scheme starts from.
@@ -126,6 +128,7 @@ class QCW_EXPORT QcwShortcutRegistry : public QObject
 public:
     /// Builds the registry; @c instance() is the only intended way to get one.
     QcwShortcutRegistry(QObject* parent = nullptr);
+    ~QcwShortcutRegistry() override;
 
     /// Returns the process-wide registry, creating it on first call.
     static QcwShortcutRegistry* instance();
@@ -271,32 +274,7 @@ signals:
     void contextsChanged();
 
 private:
-    static QString bindingKey(const QString& commandId, const QString& contextId);
-
-    QList<QKeySequence> effectiveBindings(const QString& commandId, const QString& contextId) const;
-    QList<QKeySequence>
-    effectiveBindingsForScheme(const QString& commandId, const QString& contextId, const QString& schemeId) const;
-    QList<QKeySequence> declaredDefaultList(const QString& commandId) const;
-    void insertBuiltinContexts();
-    QString makeSchemeId(const QString& name) const;
-    bool schemeNameExists(const QString& name, const QString& excludeId = {}) const;
-    QString schemeParent(const QString& schemeId) const;
-    void persistBindings(const QString& schemeId,
-                         const QString& commandId,
-                         const QString& contextId,
-                         const QList<QKeySequence>& sequences,
-                         bool remove);
-    void persistSchemeName(const QString& schemeId, const QString& name);
-    void persistSchemeParent(const QString& schemeId, const QString& parentId);
-    void removeSchemeGroup(const QString& schemeId);
-
-    QMap<QString, QcwShortcutContext> mContexts;
-    QMap<QString, QcwKeyScheme> mSchemes;
-    QMap<QString, QMap<QString, QList<QKeySequence>>> mSchemeBindings;
-    QMap<QString, QcwKeyScheme> mPluginSchemes;
-    QMap<QString, QMap<QString, QList<QKeySequence>>> mPluginBindings;
-    QString mActiveScheme { QStringLiteral("default") };
-    mutable QSet<QString> mWarnedConflicts;
+    QcwShortcutRegistryPrivate* impl;
 };
 
 /// Shorthand for QcwShortcutRegistry::instance().

@@ -5,47 +5,9 @@
 
 #include "QcwPreferencesPage.h"
 
-#include <QSet>
-
 QT_BEGIN_NAMESPACE
 
 class QcwKeysPreferencesPagePrivate;
-
-/**
- * @struct QcwKeysFilter
- * @brief The advanced filter applied on top of the Keys page's quick filter.
- *
- * @details Empty text and empty sets mean "no restriction". A selected context also matches its
- * registered descendants, so checking a parent context includes the view types below it. The
- * quick filter and this filter combine with AND. The page keeps the state for its lifetime; it
- * is not persisted in QcwSettings.
- */
-struct QCW_EXPORT QcwKeysFilter
-{
-    /// Case-insensitive substring of the command label or id.
-    QString commandText;
-
-    /// Case-insensitive substring of a binding's native text.
-    QString bindingText;
-
-    /// Context ids; a selected context includes its descendants.
-    QSet<QString> contextIds;
-
-    /// Category names; empty means every category.
-    QSet<QString> categories;
-
-    /// Include rows without a sequence (the unbound placeholders).
-    bool includeUnbound { true };
-
-    /// Show only rows that participate in a conflict.
-    bool onlyConflicts { false };
-
-    /// Show only rows that the active scheme overrides.
-    bool onlyUserModified { false };
-
-    /// True when no restriction is set.
-    bool isEmpty() const;
-};
 
 /**
  * @class QcwKeysPreferencesPage
@@ -57,12 +19,12 @@ struct QCW_EXPORT QcwKeysFilter
  * Restore Command removes every override of the command, and the scheme selector switches or
  * copies a scheme. Changes apply immediately to every open window; there is no Apply step.
  *
- * The page is registered under the top-level @c keys group; the bindings themselves stay in
- * the @c general/keys store owned by @c QcwShortcutRegistry, so moving the page out of the
- * General branch does not move existing settings. The table is a @c QcwTableView with its
- * filter actions enabled and the unrelated standard actions hidden; the quick and advanced
- * filter commands are also in its context menu. Widget-local actions — the actions of a
- * @c QcwTableView or @c QcwTreeView, for example — are not commands and are not listed here.
+ * The page is registered under the top-level @c keys group, next to @c appearance and
+ * @c notifications. It stores its bindings in the same @c keys group through
+ * @c QcwShortcutRegistry. The table is a @c QcwTableView with its filter actions enabled and
+ * the unrelated standard actions hidden; the quick filter commands are also in its context
+ * menu. Widget-local actions — the actions of a @c QcwTableView or @c QcwTreeView, for
+ * example — are not commands and are not listed here.
  * An application that wants one of them in this page maps it to a command itself.
  *
  * The page is process-wide: it reads and writes @c QcwSettings::get() directly and ignores the
@@ -89,7 +51,7 @@ public:
      * @brief Writes every row of the active scheme to @p filename as CSV.
      * @return False when the file cannot be opened.
      * @details The export is a report, not a backup: it writes a UTF-8 BOM, a header, and one
-     *          quoted row per visible binding row, independent of the quick/advanced filter.
+     *          quoted row per visible binding row, independent of the quick filter.
      */
     bool exportToCsv(const QString& filename) const;
 

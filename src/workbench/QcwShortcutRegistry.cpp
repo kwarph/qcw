@@ -23,8 +23,12 @@ QT_BEGIN_NAMESPACE
 namespace
 {
 
-constexpr QLatin1String schemeSettingKey { "general/keys/scheme" };
-constexpr QLatin1String schemesGroup { "general/keys/schemes" };
+// The bindings live next to the other preference groups ("appearance", "notifications").
+// Do not use "General" (in any case) as the first segment: QSettings reserves it for the
+// implicit INI group that holds ungrouped keys, so such a group is written as [%General] and
+// read back under a different spelling after a restart.
+constexpr QLatin1String schemeSettingKey { "keys/scheme" };
+constexpr QLatin1String schemesGroup { "keys/schemes" };
 constexpr QLatin1String defaultSchemeId { "default" };
 
 QString encodedBindingKey(const QString& commandId, const QString& contextId)
@@ -67,30 +71,60 @@ bool isValidContextId(const QString& id)
 
 QString schemeGroup(const QString& schemeId)
 {
-    return QStringLiteral("general/keys/schemes/") + schemeId;
+    return QStringLiteral("keys/schemes/") + schemeId;
 }
 
 } // namespace
 
+class QcwShortcutRegistryPrivate
+{
+public:
+    static QString bindingKey(const QString& commandId, const QString& contextId);
+
+    QList<QKeySequence> effectiveBindings(const QString& commandId, const QString& contextId) const;
+    QList<QKeySequence>
+    effectiveBindingsForScheme(const QString& commandId, const QString& contextId, const QString& schemeId) const;
+    QList<QKeySequence> declaredDefaultList(const QString& commandId) const;
+    void insertBuiltinContexts();
+    QString makeSchemeId(const QString& name) const;
+    bool schemeNameExists(const QString& name, const QString& excludeId = {}) const;
+    QString schemeParent(const QString& schemeId) const;
+    void persistBindings(const QString& schemeId,
+                         const QString& commandId,
+                         const QString& contextId,
+                         const QList<QKeySequence>& sequences,
+                         bool remove);
+    void persistSchemeName(const QString& schemeId, const QString& name);
+    void persistSchemeParent(const QString& schemeId, const QString& parentId);
+    void removeSchemeGroup(const QString& schemeId);
+
+public:
+    QMap<QString, QcwShortcutContext> contexts;
+    QMap<QString, QcwKeyScheme> schemes;
+    QMap<QString, QMap<QString, QList<QKeySequence>>> schemeBindings;
+    QMap<QString, QcwKeyScheme> pluginSchemes;
+    QMap<QString, QMap<QString, QList<QKeySequence>>> pluginBindings;
+    QString activeScheme { QStringLiteral("default") };
+    mutable QSet<QString> warnedConflicts;
+};
+
 Q_GLOBAL_STATIC(QcwShortcutRegistry, shortcutRegistryInstance)
 
 QcwShortcutRegistry::QcwShortcutRegistry(QObject* parent) :
-    QObject { parent }
+    QObject { parent }, impl { new QcwShortcutRegistryPrivate }
 {
-    insertBuiltinContexts();
-    mSchemes.insert(QString(defaultSchemeId), QcwKeyScheme { QString(defaultSchemeId), QString() });
+    impl->insertBuiltinContexts();
+    impl->schemes.insert(QString(defaultSchemeId), QcwKeyScheme { QString(defaultSchemeId), QString() });
+}
+
+QcwShortcutRegistry::~QcwShortcutRegistry()
+{
+    delete impl;
 }
 
 QcwShortcutRegistry* QcwShortcutRegistry::instance()
 {
     return shortcutRegistryInstance;
-}
-
-void QcwShortcutRegistry::insertBuiltinContexts()
-{
-    mContexts.insert(QStringLiteral("window"), QcwShortcutContext { QStringLiteral("window"), {}, {} });
-    mContexts.insert(QStringLiteral("view"),
-                     QcwShortcutContext { QStringLiteral("view"), {}, QStringLiteral("window") });
 }
 
 bool QcwShortcutRegistry::registerContext(const QcwShortcutContext& context)
@@ -101,7 +135,7 @@ bool QcwShortcutRegistry::registerContext(const QcwShortcutContext& context)
         return false;
     }
 
-    if (!context.parentId.isEmpty() && !mContexts.contains(context.parentId))
+    if (!context.parentId.isEmpty() && !impl->contexts.contains(context.parentId))
     {
         qWarning() << "QcwShortcutRegistry: rejecting context" << context.id << "with unknown parent"
                    << context.parentId;
@@ -124,20 +158,21 @@ bool QcwShortcutRegistry::registerContext(const QcwShortcutContext& context)
         }
     }
 
-    const auto existing = mContexts.constFind(context.id);
-    if (existing != mContexts.constEnd() && existing->label == context.label && existing->parentId == context.parentId)
+    const auto existing = impl->contexts.constFind(context.id);
+    if (existing != impl->contexts.constEnd() && existing->label == context.label &&
+        existing->parentId == context.parentId)
     {
         return true;
     }
 
-    mContexts.insert(context.id, context);
+    impl->contexts.insert(context.id, context);
     emit contextsChanged();
     return true;
 }
 
 QList<QcwShortcutContext> QcwShortcutRegistry::contexts() const
 {
-    auto result = mContexts.values();
+    auto result = impl->contexts.values();
     std::sort(result.begin(), result.end(), [this](const QcwShortcutContext& left, const QcwShortcutContext& right)
     {
         const int leftDepth = contextDepth(left.id);
@@ -166,8 +201,8 @@ QString QcwShortcutRegistry::contextLabel(const QString& contextId) const
         return tr("View");
     }
 
-    const auto it = mContexts.constFind(contextId);
-    if (it != mContexts.constEnd() && !it->label.isEmpty())
+    const auto it = impl->contexts.constFind(contextId);
+    if (it != impl->contexts.constEnd() && !it->label.isEmpty())
     {
         return it->label;
     }
@@ -177,8 +212,8 @@ QString QcwShortcutRegistry::contextLabel(const QString& contextId) const
 
 QString QcwShortcutRegistry::contextParent(const QString& contextId) const
 {
-    const auto it = mContexts.constFind(contextId);
-    if (it != mContexts.constEnd())
+    const auto it = impl->contexts.constFind(contextId);
+    if (it != impl->contexts.constEnd())
     {
         return it->parentId;
     }
@@ -224,7 +259,7 @@ int QcwShortcutRegistry::contextDepth(const QString& contextId) const
     }
 
     // An unregistered view context still has an implicit depth of two (window -> view -> type).
-    if (!mContexts.contains(contextId) && contextId.startsWith(QLatin1String("view:")))
+    if (!impl->contexts.contains(contextId) && contextId.startsWith(QLatin1String("view:")))
     {
         return 2;
     }
@@ -272,12 +307,12 @@ QList<QcwKeyScheme> QcwShortcutRegistry::schemes() const
 {
     QList<QcwKeyScheme> result;
 
-    auto defaultScheme = mSchemes.value(QString(defaultSchemeId));
+    auto defaultScheme = impl->schemes.value(QString(defaultSchemeId));
     defaultScheme.name = tr("Default");
     result.append(defaultScheme);
 
     QList<QcwKeyScheme> userSchemes;
-    for (auto it = mSchemes.cbegin(); it != mSchemes.cend(); ++it)
+    for (auto it = impl->schemes.cbegin(); it != impl->schemes.cend(); ++it)
     {
         if (it.key() != QLatin1String("default"))
         {
@@ -297,23 +332,23 @@ QList<QcwKeyScheme> QcwShortcutRegistry::schemes() const
 
 QString QcwShortcutRegistry::activeScheme() const
 {
-    return mActiveScheme;
+    return impl->activeScheme;
 }
 
 bool QcwShortcutRegistry::setActiveScheme(const QString& schemeId)
 {
-    if (!mSchemes.contains(schemeId))
+    if (!impl->schemes.contains(schemeId))
     {
         return false;
     }
 
-    if (mActiveScheme == schemeId)
+    if (impl->activeScheme == schemeId)
     {
         return true;
     }
 
-    mActiveScheme = schemeId;
-    mWarnedConflicts.clear();
+    impl->activeScheme = schemeId;
+    impl->warnedConflicts.clear();
     QSettings settings = QcwSettings::get();
     settings.setValue(QString(schemeSettingKey), schemeId);
 
@@ -322,77 +357,23 @@ bool QcwShortcutRegistry::setActiveScheme(const QString& schemeId)
     return true;
 }
 
-QString QcwShortcutRegistry::makeSchemeId(const QString& name) const
-{
-    QString slug;
-    for (const auto character : name.toLower())
-    {
-        if (character.isLetterOrNumber())
-        {
-            slug.append(character);
-        }
-        else if (!slug.isEmpty() && !slug.endsWith(QLatin1Char('-')))
-        {
-            slug.append(QLatin1Char('-'));
-        }
-    }
-
-    while (slug.endsWith(QLatin1Char('-')))
-    {
-        slug.chop(1);
-    }
-
-    if (slug.isEmpty())
-    {
-        slug = QStringLiteral("keys");
-    }
-
-    QString candidate = QStringLiteral("scheme-") + slug;
-    int suffix = 2;
-    while (mSchemes.contains(candidate))
-    {
-        candidate = QStringLiteral("scheme-%1-%2").arg(slug).arg(suffix++);
-    }
-
-    return candidate;
-}
-
-bool QcwShortcutRegistry::schemeNameExists(const QString& name, const QString& excludeId) const
-{
-    for (auto it = mSchemes.cbegin(); it != mSchemes.cend(); ++it)
-    {
-        if (it.key() == excludeId)
-        {
-            continue;
-        }
-
-        const QString displayName = it.key() == QLatin1String("default") ? tr("Default") : it->name;
-        if (QString::compare(displayName, name, Qt::CaseInsensitive) == 0)
-        {
-            return true;
-        }
-    }
-
-    return false;
-}
-
 QString QcwShortcutRegistry::copyScheme(const QString& sourceId, const QString& name)
 {
-    if (!mSchemes.contains(sourceId) || name.trimmed().isEmpty() || schemeNameExists(name))
+    if (!impl->schemes.contains(sourceId) || name.trimmed().isEmpty() || impl->schemeNameExists(name))
     {
         return {};
     }
 
-    const QString newId = makeSchemeId(name);
+    const QString newId = impl->makeSchemeId(name);
     // A copy is a child of the scheme it was taken from, so Reset Command in the copy falls
     // back to the source instead of jumping straight to the command defaults.
     const QString parentId = sourceId;
-    mSchemes.insert(newId, QcwKeyScheme { newId, name, parentId });
-    mSchemeBindings.insert(newId, mSchemeBindings.value(sourceId));
+    impl->schemes.insert(newId, QcwKeyScheme { newId, name, parentId });
+    impl->schemeBindings.insert(newId, impl->schemeBindings.value(sourceId));
 
-    persistSchemeName(newId, name);
-    persistSchemeParent(newId, parentId);
-    const auto copiedBindings = mSchemeBindings.value(newId);
+    impl->persistSchemeName(newId, name);
+    impl->persistSchemeParent(newId, parentId);
+    const auto copiedBindings = impl->schemeBindings.value(newId);
     for (auto it = copiedBindings.cbegin(); it != copiedBindings.cend(); ++it)
     {
         QString commandId;
@@ -400,7 +381,7 @@ QString QcwShortcutRegistry::copyScheme(const QString& sourceId, const QString& 
         splitBindingKey(it.key(), &commandId, &contextId);
         if (!commandId.isEmpty() && !contextId.isEmpty())
         {
-            persistBindings(newId, commandId, contextId, it.value(), false);
+            impl->persistBindings(newId, commandId, contextId, it.value(), false);
         }
     }
 
@@ -410,33 +391,33 @@ QString QcwShortcutRegistry::copyScheme(const QString& sourceId, const QString& 
 
 bool QcwShortcutRegistry::renameScheme(const QString& schemeId, const QString& name)
 {
-    if (schemeId == QLatin1String("default") || !mSchemes.contains(schemeId) || isPluginScheme(schemeId) ||
-        name.trimmed().isEmpty() || schemeNameExists(name, schemeId))
+    if (schemeId == QLatin1String("default") || !impl->schemes.contains(schemeId) || isPluginScheme(schemeId) ||
+        name.trimmed().isEmpty() || impl->schemeNameExists(name, schemeId))
     {
         return false;
     }
 
-    mSchemes[schemeId].name = name;
-    persistSchemeName(schemeId, name);
+    impl->schemes[schemeId].name = name;
+    impl->persistSchemeName(schemeId, name);
     emit schemesChanged();
     return true;
 }
 
 bool QcwShortcutRegistry::removeScheme(const QString& schemeId)
 {
-    if (schemeId == QLatin1String("default") || !mSchemes.contains(schemeId) || isPluginScheme(schemeId))
+    if (schemeId == QLatin1String("default") || !impl->schemes.contains(schemeId) || isPluginScheme(schemeId))
     {
         return false;
     }
 
-    const QString inheritedParent = schemeParent(schemeId);
-    mSchemes.remove(schemeId);
-    mSchemeBindings.remove(schemeId);
-    removeSchemeGroup(schemeId);
+    const QString inheritedParent = impl->schemeParent(schemeId);
+    impl->schemes.remove(schemeId);
+    impl->schemeBindings.remove(schemeId);
+    impl->removeSchemeGroup(schemeId);
 
     // A copied scheme points at its source. Do not leave that child with a dangling parent when
     // the source is deleted; it moves up to the source's parent (or becomes independent).
-    for (auto it = mSchemes.begin(); it != mSchemes.end(); ++it)
+    for (auto it = impl->schemes.begin(); it != impl->schemes.end(); ++it)
     {
         if (it->parentId != schemeId)
         {
@@ -445,20 +426,20 @@ bool QcwShortcutRegistry::removeScheme(const QString& schemeId)
         it->parentId = inheritedParent;
         if (!isPluginScheme(it.key()))
         {
-            persistSchemeParent(it.key(), inheritedParent);
+            impl->persistSchemeParent(it.key(), inheritedParent);
         }
         else
         {
-            mPluginSchemes[it.key()].parentId = inheritedParent;
+            impl->pluginSchemes[it.key()].parentId = inheritedParent;
         }
     }
 
-    const bool wasActive = mActiveScheme == schemeId;
+    const bool wasActive = impl->activeScheme == schemeId;
     if (wasActive)
     {
-        mActiveScheme = QString(defaultSchemeId);
+        impl->activeScheme = QString(defaultSchemeId);
         QSettings settings = QcwSettings::get();
-        settings.setValue(QString(schemeSettingKey), mActiveScheme);
+        settings.setValue(QString(schemeSettingKey), impl->activeScheme);
     }
 
     emit schemesChanged();
@@ -478,7 +459,7 @@ bool QcwShortcutRegistry::registerScheme(const QcwKeyScheme& scheme, const QList
         return false;
     }
 
-    if (mSchemes.contains(scheme.id) && !isPluginScheme(scheme.id))
+    if (impl->schemes.contains(scheme.id) && !isPluginScheme(scheme.id))
     {
         qWarning() << "QcwShortcutRegistry: refusing to replace user scheme" << scheme.id << "with a plugin scheme";
         return false;
@@ -486,14 +467,15 @@ bool QcwShortcutRegistry::registerScheme(const QcwKeyScheme& scheme, const QList
 
     if (!scheme.parentId.isEmpty())
     {
-        if (!mSchemes.contains(scheme.parentId) || scheme.parentId == scheme.id)
+        if (!impl->schemes.contains(scheme.parentId) || scheme.parentId == scheme.id)
         {
             qWarning() << "QcwShortcutRegistry: rejecting plugin scheme" << scheme.id << "with unknown parent"
                        << scheme.parentId;
             return false;
         }
 
-        for (QString parent = schemeParent(scheme.parentId); !parent.isEmpty(); parent = schemeParent(parent))
+        for (QString parent = impl->schemeParent(scheme.parentId); !parent.isEmpty();
+             parent = impl->schemeParent(parent))
         {
             if (parent == scheme.id)
             {
@@ -506,13 +488,13 @@ bool QcwShortcutRegistry::registerScheme(const QcwKeyScheme& scheme, const QList
     QMap<QString, QList<QKeySequence>> schemeBindings;
     for (const auto& binding : bindings)
     {
-        if (binding.commandId.isEmpty() || !mContexts.contains(binding.contextId) || binding.sequence.isEmpty())
+        if (binding.commandId.isEmpty() || !impl->contexts.contains(binding.contextId) || binding.sequence.isEmpty())
         {
             qWarning() << "QcwShortcutRegistry: ignoring invalid binding in plugin scheme" << scheme.id;
             continue;
         }
 
-        auto& sequences = schemeBindings[bindingKey(binding.commandId, binding.contextId)];
+        auto& sequences = schemeBindings[impl->bindingKey(binding.commandId, binding.contextId)];
         if (!sequences.contains(binding.sequence))
         {
             sequences.append(binding.sequence);
@@ -525,10 +507,10 @@ bool QcwShortcutRegistry::registerScheme(const QcwKeyScheme& scheme, const QList
         stored.name = stored.id;
     }
 
-    mPluginSchemes.insert(stored.id, stored);
-    mPluginBindings.insert(stored.id, schemeBindings);
-    mSchemes.insert(stored.id, stored);
-    mSchemeBindings.insert(stored.id, schemeBindings);
+    impl->pluginSchemes.insert(stored.id, stored);
+    impl->pluginBindings.insert(stored.id, schemeBindings);
+    impl->schemes.insert(stored.id, stored);
+    impl->schemeBindings.insert(stored.id, schemeBindings);
 
     emit schemesChanged();
     return true;
@@ -541,13 +523,13 @@ bool QcwShortcutRegistry::unregisterScheme(const QString& schemeId)
         return false;
     }
 
-    const QString inheritedParent = schemeParent(schemeId);
-    mPluginSchemes.remove(schemeId);
-    mPluginBindings.remove(schemeId);
-    mSchemes.remove(schemeId);
-    mSchemeBindings.remove(schemeId);
+    const QString inheritedParent = impl->schemeParent(schemeId);
+    impl->pluginSchemes.remove(schemeId);
+    impl->pluginBindings.remove(schemeId);
+    impl->schemes.remove(schemeId);
+    impl->schemeBindings.remove(schemeId);
 
-    for (auto it = mSchemes.begin(); it != mSchemes.end(); ++it)
+    for (auto it = impl->schemes.begin(); it != impl->schemes.end(); ++it)
     {
         if (it->parentId != schemeId)
         {
@@ -556,20 +538,20 @@ bool QcwShortcutRegistry::unregisterScheme(const QString& schemeId)
         it->parentId = inheritedParent;
         if (!isPluginScheme(it.key()))
         {
-            persistSchemeParent(it.key(), inheritedParent);
+            impl->persistSchemeParent(it.key(), inheritedParent);
         }
         else
         {
-            mPluginSchemes[it.key()].parentId = inheritedParent;
+            impl->pluginSchemes[it.key()].parentId = inheritedParent;
         }
     }
 
-    const bool wasActive = mActiveScheme == schemeId;
+    const bool wasActive = impl->activeScheme == schemeId;
     if (wasActive)
     {
-        mActiveScheme = QString(defaultSchemeId);
+        impl->activeScheme = QString(defaultSchemeId);
         QSettings settings = QcwSettings::get();
-        settings.setValue(QString(schemeSettingKey), mActiveScheme);
+        settings.setValue(QString(schemeSettingKey), impl->activeScheme);
     }
 
     emit schemesChanged();
@@ -583,29 +565,7 @@ bool QcwShortcutRegistry::unregisterScheme(const QString& schemeId)
 
 bool QcwShortcutRegistry::isPluginScheme(const QString& schemeId) const
 {
-    return mPluginSchemes.contains(schemeId);
-}
-
-QString QcwShortcutRegistry::schemeParent(const QString& schemeId) const
-{
-    const auto it = mSchemes.constFind(schemeId);
-    return it != mSchemes.constEnd() ? it->parentId : QString();
-}
-
-QString QcwShortcutRegistry::bindingKey(const QString& commandId, const QString& contextId)
-{
-    return encodedBindingKey(commandId, contextId);
-}
-
-QList<QKeySequence> QcwShortcutRegistry::declaredDefaultList(const QString& commandId) const
-{
-    const auto info = commandRegistry->command(commandId);
-    if (!info || info->defaultShortcut.isEmpty())
-    {
-        return {};
-    }
-
-    return { info->defaultShortcut };
+    return impl->pluginSchemes.contains(schemeId);
 }
 
 QKeySequence QcwShortcutRegistry::defaultShortcut(const QString& commandId) const
@@ -614,51 +574,9 @@ QKeySequence QcwShortcutRegistry::defaultShortcut(const QString& commandId) cons
     return info ? info->defaultShortcut : QKeySequence();
 }
 
-QList<QKeySequence> QcwShortcutRegistry::effectiveBindings(const QString& commandId, const QString& contextId) const
-{
-    return effectiveBindingsForScheme(commandId, contextId, mActiveScheme);
-}
-
-QList<QKeySequence> QcwShortcutRegistry::effectiveBindingsForScheme(const QString& commandId,
-                                                                    const QString& contextId,
-                                                                    const QString& schemeId) const
-{
-    // Walk the scheme's inheritance chain. The nearest scheme with an entry for the cell wins;
-    // an empty entry is a tombstone and stops the walk.
-    const auto key = bindingKey(commandId, contextId);
-    QSet<QString> visited;
-    for (QString current = schemeId; !current.isEmpty(); current = schemeParent(current))
-    {
-        if (visited.contains(current))
-        {
-            break;
-        }
-        visited.insert(current);
-
-        const auto schemeIt = mSchemeBindings.constFind(current);
-        if (schemeIt == mSchemeBindings.constEnd())
-        {
-            continue;
-        }
-
-        const auto bindingIt = schemeIt->constFind(key);
-        if (bindingIt != schemeIt->constEnd())
-        {
-            return bindingIt.value();
-        }
-    }
-
-    if (contextId == QLatin1String("window"))
-    {
-        return declaredDefaultList(commandId);
-    }
-
-    return {};
-}
-
 QList<QKeySequence> QcwShortcutRegistry::bindings(const QString& commandId, const QString& contextId) const
 {
-    return effectiveBindings(commandId, contextId);
+    return impl->effectiveBindings(commandId, contextId);
 }
 
 QList<QcwKeyBinding> QcwShortcutRegistry::bindings(const QString& commandId) const
@@ -670,7 +588,7 @@ QList<QcwKeyBinding> QcwShortcutRegistry::bindings(const QString& commandId) con
     // The nearest entry in the inheritance chain wins for a context; a child entry is marked as
     // an override of the active scheme, a parent entry is shown as inherited.
     QSet<QString> visited;
-    for (QString schemeId = mActiveScheme; !schemeId.isEmpty(); schemeId = schemeParent(schemeId))
+    for (QString schemeId = impl->activeScheme; !schemeId.isEmpty(); schemeId = impl->schemeParent(schemeId))
     {
         if (visited.contains(schemeId))
         {
@@ -678,8 +596,8 @@ QList<QcwKeyBinding> QcwShortcutRegistry::bindings(const QString& commandId) con
         }
         visited.insert(schemeId);
 
-        const auto schemeIt = mSchemeBindings.constFind(schemeId);
-        if (schemeIt == mSchemeBindings.constEnd())
+        const auto schemeIt = impl->schemeBindings.constFind(schemeId);
+        if (schemeIt == impl->schemeBindings.constEnd())
         {
             continue;
         }
@@ -696,14 +614,14 @@ QList<QcwKeyBinding> QcwShortcutRegistry::bindings(const QString& commandId) con
             }
 
             overridesByContext.insert(candidateContext, it.value());
-            if (schemeId == mActiveScheme)
+            if (schemeId == impl->activeScheme)
             {
                 activeOverrides.insert(candidateContext);
             }
         }
     }
 
-    const auto defaultList = declaredDefaultList(commandId);
+    const auto defaultList = impl->declaredDefaultList(commandId);
     if (!defaultList.isEmpty() && !overridesByContext.contains(QStringLiteral("window")))
     {
         overridesByContext.insert(QStringLiteral("window"), defaultList);
@@ -747,8 +665,8 @@ QList<QcwKeyBinding> QcwShortcutRegistry::bindings(const QString& commandId) con
 
 bool QcwShortcutRegistry::hasOverride(const QString& commandId, const QString& contextId) const
 {
-    const auto schemeIt = mSchemeBindings.constFind(mActiveScheme);
-    return schemeIt != mSchemeBindings.constEnd() && schemeIt->contains(bindingKey(commandId, contextId));
+    const auto schemeIt = impl->schemeBindings.constFind(impl->activeScheme);
+    return schemeIt != impl->schemeBindings.constEnd() && schemeIt->contains(impl->bindingKey(commandId, contextId));
 }
 
 QStringList QcwShortcutRegistry::commandsUsing(const QKeySequence& sequence,
@@ -763,7 +681,7 @@ QStringList QcwShortcutRegistry::commandsUsing(const QKeySequence& sequence,
             continue;
         }
 
-        if (effectiveBindings(info.id, contextId).contains(sequence))
+        if (impl->effectiveBindings(info.id, contextId).contains(sequence))
         {
             commands.append(info.id);
         }
@@ -782,13 +700,14 @@ bool QcwShortcutRegistry::setBindings(const QString& commandId,
         return false;
     }
 
-    if (isPluginScheme(mActiveScheme))
+    if (isPluginScheme(impl->activeScheme))
     {
-        qWarning() << "QcwShortcutRegistry: plugin scheme" << mActiveScheme << "is read-only; copy it before editing";
+        qWarning() << "QcwShortcutRegistry: plugin scheme" << impl->activeScheme
+                   << "is read-only; copy it before editing";
         return false;
     }
 
-    if (!mContexts.contains(contextId))
+    if (!impl->contexts.contains(contextId))
     {
         qWarning() << "QcwShortcutRegistry: rejecting unknown context" << contextId;
         return false;
@@ -815,13 +734,14 @@ bool QcwShortcutRegistry::setBindings(const QString& commandId,
     }
 
     const bool hadOverride = hasOverride(commandId, contextId);
-    const auto previousEffective = effectiveBindings(commandId, contextId);
+    const auto previousEffective = impl->effectiveBindings(commandId, contextId);
 
     // The inherited value is what the cell would answer without the active scheme's entry.
     // Comparing against it (rather than the declared default) makes "set it back to what I
     // inherited" remove the active entry, and makes an explicit default in a child scheme
     // override a different parent value.
-    const auto inheritedEffective = effectiveBindingsForScheme(commandId, contextId, schemeParent(mActiveScheme));
+    const auto inheritedEffective =
+        impl->effectiveBindingsForScheme(commandId, contextId, impl->schemeParent(impl->activeScheme));
     const bool storeOverride = normalized != inheritedEffective;
 
     QList<QKeySequence> nextEffective;
@@ -836,13 +756,13 @@ bool QcwShortcutRegistry::setBindings(const QString& commandId,
 
     if (storeOverride)
     {
-        mSchemeBindings[mActiveScheme].insert(bindingKey(commandId, contextId), nextEffective);
-        persistBindings(mActiveScheme, commandId, contextId, nextEffective, false);
+        impl->schemeBindings[impl->activeScheme].insert(impl->bindingKey(commandId, contextId), nextEffective);
+        impl->persistBindings(impl->activeScheme, commandId, contextId, nextEffective, false);
     }
     else if (hadOverride)
     {
-        mSchemeBindings[mActiveScheme].remove(bindingKey(commandId, contextId));
-        persistBindings(mActiveScheme, commandId, contextId, {}, true);
+        impl->schemeBindings[impl->activeScheme].remove(impl->bindingKey(commandId, contextId));
+        impl->persistBindings(impl->activeScheme, commandId, contextId, {}, true);
     }
 
     if (hadOverride != hasOverride(commandId, contextId) || previousEffective != nextEffective)
@@ -855,26 +775,26 @@ bool QcwShortcutRegistry::setBindings(const QString& commandId,
 
 bool QcwShortcutRegistry::resetBinding(const QString& commandId, const QString& contextId)
 {
-    if (isPluginScheme(mActiveScheme) || !hasOverride(commandId, contextId))
+    if (isPluginScheme(impl->activeScheme) || !hasOverride(commandId, contextId))
     {
         return false;
     }
 
-    mSchemeBindings[mActiveScheme].remove(bindingKey(commandId, contextId));
-    persistBindings(mActiveScheme, commandId, contextId, {}, true);
+    impl->schemeBindings[impl->activeScheme].remove(impl->bindingKey(commandId, contextId));
+    impl->persistBindings(impl->activeScheme, commandId, contextId, {}, true);
     emit shortcutsChanged();
     return true;
 }
 
 bool QcwShortcutRegistry::resetCommand(const QString& commandId)
 {
-    if (isPluginScheme(mActiveScheme))
+    if (isPluginScheme(impl->activeScheme))
     {
         return false;
     }
 
-    auto schemeIt = mSchemeBindings.find(mActiveScheme);
-    if (schemeIt == mSchemeBindings.end())
+    auto schemeIt = impl->schemeBindings.find(impl->activeScheme);
+    if (schemeIt == impl->schemeBindings.end())
     {
         return false;
     }
@@ -887,7 +807,7 @@ bool QcwShortcutRegistry::resetCommand(const QString& commandId)
         splitBindingKey(it.key(), &candidateCommand, &candidateContext);
         if (candidateCommand == commandId)
         {
-            persistBindings(mActiveScheme, candidateCommand, candidateContext, {}, true);
+            impl->persistBindings(impl->activeScheme, candidateCommand, candidateContext, {}, true);
             it = schemeIt->erase(it);
             removed = true;
         }
@@ -907,20 +827,20 @@ bool QcwShortcutRegistry::resetCommand(const QString& commandId)
 
 void QcwShortcutRegistry::resetAll()
 {
-    if (isPluginScheme(mActiveScheme))
+    if (isPluginScheme(impl->activeScheme))
     {
         return;
     }
 
-    auto schemeIt = mSchemeBindings.find(mActiveScheme);
-    if (schemeIt == mSchemeBindings.end() || schemeIt->isEmpty())
+    auto schemeIt = impl->schemeBindings.find(impl->activeScheme);
+    if (schemeIt == impl->schemeBindings.end() || schemeIt->isEmpty())
     {
         return;
     }
 
     schemeIt->clear();
     QSettings settings = QcwSettings::get();
-    settings.beginGroup(schemeGroup(mActiveScheme) + QStringLiteral("/bindings"));
+    settings.beginGroup(schemeGroup(impl->activeScheme) + QStringLiteral("/bindings"));
     const auto keys = settings.childKeys();
     for (const auto& key : keys)
     {
@@ -956,7 +876,7 @@ QHash<QString, QList<QKeySequence>> QcwShortcutRegistry::resolvedShortcuts(const
         for (const auto& contextId : std::as_const(activeContexts))
         {
             const int depth = contextDepth(contextId);
-            for (const auto& sequence : effectiveBindings(info.id, contextId))
+            for (const auto& sequence : impl->effectiveBindings(info.id, contextId))
             {
                 if (sequence.isEmpty())
                 {
@@ -1004,9 +924,9 @@ QHash<QString, QList<QKeySequence>> QcwShortcutRegistry::resolvedShortcuts(const
 
         winningCommands.sort();
         const auto warningKey = it.key() + QLatin1Char('|') + winningCommands.join(QLatin1Char(','));
-        if (!mWarnedConflicts.contains(warningKey))
+        if (!impl->warnedConflicts.contains(warningKey))
         {
-            mWarnedConflicts.insert(warningKey);
+            impl->warnedConflicts.insert(warningKey);
             qWarning().noquote() << "QcwShortcutRegistry: ambiguous shortcut" << it.key() << "for"
                                  << winningCommands.join(QLatin1Char(','));
         }
@@ -1062,66 +982,14 @@ QList<QcwKeyBinding> QcwShortcutRegistry::conflictsFor(const QcwKeyBinding& bind
     return conflicts;
 }
 
-void QcwShortcutRegistry::persistBindings(const QString& schemeId,
-                                          const QString& commandId,
-                                          const QString& contextId,
-                                          const QList<QKeySequence>& sequences,
-                                          bool remove)
-{
-    QSettings settings = QcwSettings::get();
-    const auto key = schemeGroup(schemeId) + QStringLiteral("/bindings/") + bindingKey(commandId, contextId);
-
-    if (remove)
-    {
-        settings.remove(key);
-        return;
-    }
-
-    QJsonArray array;
-    for (const auto& sequence : sequences)
-    {
-        array.append(sequence.toString(QKeySequence::PortableText));
-    }
-
-    settings.setValue(key, QString::fromUtf8(QJsonDocument { array }.toJson(QJsonDocument::Compact)));
-}
-
-void QcwShortcutRegistry::persistSchemeName(const QString& schemeId, const QString& name)
-{
-    QSettings settings = QcwSettings::get();
-    settings.setValue(schemeGroup(schemeId) + QStringLiteral("/name"), name);
-}
-
-void QcwShortcutRegistry::persistSchemeParent(const QString& schemeId, const QString& parentId)
-{
-    QSettings settings = QcwSettings::get();
-    const auto key = schemeGroup(schemeId) + QStringLiteral("/parent");
-    if (parentId.isEmpty())
-    {
-        settings.remove(key);
-    }
-    else
-    {
-        settings.setValue(key, parentId);
-    }
-}
-
-void QcwShortcutRegistry::removeSchemeGroup(const QString& schemeId)
-{
-    QSettings settings = QcwSettings::get();
-    settings.beginGroup(QString(schemesGroup));
-    settings.remove(schemeId);
-    settings.endGroup();
-}
-
 void QcwShortcutRegistry::reload()
 {
     QSettings settings = QcwSettings::get();
 
-    mSchemes.clear();
-    mSchemeBindings.clear();
-    mWarnedConflicts.clear();
-    mSchemes.insert(QString(defaultSchemeId), QcwKeyScheme { QString(defaultSchemeId), QString() });
+    impl->schemes.clear();
+    impl->schemeBindings.clear();
+    impl->warnedConflicts.clear();
+    impl->schemes.insert(QString(defaultSchemeId), QcwKeyScheme { QString(defaultSchemeId), QString() });
 
     settings.beginGroup(QString(schemesGroup));
     const auto schemeIds = settings.childGroups();
@@ -1143,7 +1011,7 @@ void QcwShortcutRegistry::reload()
             parentId.clear();
         }
 
-        mSchemes.insert(schemeId, QcwKeyScheme { schemeId, name, parentId });
+        impl->schemes.insert(schemeId, QcwKeyScheme { schemeId, name, parentId });
 
         settings.beginGroup(schemeId + QStringLiteral("/bindings"));
         const auto keys = settings.childKeys();
@@ -1185,7 +1053,7 @@ void QcwShortcutRegistry::reload()
                 sequences.append(sequence);
             }
 
-            mSchemeBindings[schemeId].insert(bindingKey(commandId, contextId), sequences);
+            impl->schemeBindings[schemeId].insert(impl->bindingKey(commandId, contextId), sequences);
         }
         settings.endGroup();
     }
@@ -1193,24 +1061,205 @@ void QcwShortcutRegistry::reload()
 
     // Plugin schemes live only in memory; keep them across a reload. The persisted snapshot is
     // the user layer, and registerScheme() refused ids that collide with a user scheme.
-    for (auto it = mPluginSchemes.cbegin(); it != mPluginSchemes.cend(); ++it)
+    for (auto it = impl->pluginSchemes.cbegin(); it != impl->pluginSchemes.cend(); ++it)
     {
-        mSchemes.insert(it.key(), it.value());
+        impl->schemes.insert(it.key(), it.value());
     }
-    for (auto it = mPluginBindings.cbegin(); it != mPluginBindings.cend(); ++it)
+    for (auto it = impl->pluginBindings.cbegin(); it != impl->pluginBindings.cend(); ++it)
     {
-        mSchemeBindings.insert(it.key(), it.value());
+        impl->schemeBindings.insert(it.key(), it.value());
     }
 
     const auto storedActive = settings.value(QString(schemeSettingKey)).toString();
-    mActiveScheme = mSchemes.contains(storedActive) ? storedActive : QString(defaultSchemeId);
-    if (mActiveScheme != storedActive)
+    impl->activeScheme = impl->schemes.contains(storedActive) ? storedActive : QString(defaultSchemeId);
+    if (impl->activeScheme != storedActive)
     {
-        settings.setValue(QString(schemeSettingKey), mActiveScheme);
+        settings.setValue(QString(schemeSettingKey), impl->activeScheme);
     }
 
     emit schemesChanged();
     emit shortcutsChanged();
+}
+
+// -----------------------------------------------------------------------------
+
+QString QcwShortcutRegistryPrivate::bindingKey(const QString& commandId, const QString& contextId)
+{
+    return encodedBindingKey(commandId, contextId);
+}
+
+QList<QKeySequence> QcwShortcutRegistryPrivate::effectiveBindings(const QString& commandId,
+                                                                  const QString& contextId) const
+{
+    return effectiveBindingsForScheme(commandId, contextId, activeScheme);
+}
+
+QList<QKeySequence> QcwShortcutRegistryPrivate::effectiveBindingsForScheme(const QString& commandId,
+                                                                           const QString& contextId,
+                                                                           const QString& schemeId) const
+{
+    // Walk the scheme's inheritance chain. The nearest scheme with an entry for the cell wins;
+    // an empty entry is a tombstone and stops the walk.
+    const auto key = bindingKey(commandId, contextId);
+    QSet<QString> visited;
+    for (QString current = schemeId; !current.isEmpty(); current = schemeParent(current))
+    {
+        if (visited.contains(current))
+        {
+            break;
+        }
+        visited.insert(current);
+
+        const auto schemeIt = schemeBindings.constFind(current);
+        if (schemeIt == schemeBindings.constEnd())
+        {
+            continue;
+        }
+
+        const auto bindingIt = schemeIt->constFind(key);
+        if (bindingIt != schemeIt->constEnd())
+        {
+            return bindingIt.value();
+        }
+    }
+
+    if (contextId == QLatin1String("window"))
+    {
+        return declaredDefaultList(commandId);
+    }
+
+    return {};
+}
+
+QList<QKeySequence> QcwShortcutRegistryPrivate::declaredDefaultList(const QString& commandId) const
+{
+    const auto info = commandRegistry->command(commandId);
+    if (!info || info->defaultShortcut.isEmpty())
+    {
+        return {};
+    }
+
+    return { info->defaultShortcut };
+}
+
+void QcwShortcutRegistryPrivate::insertBuiltinContexts()
+{
+    contexts.insert(QStringLiteral("window"), QcwShortcutContext { QStringLiteral("window"), {}, {} });
+    contexts.insert(QStringLiteral("view"),
+                    QcwShortcutContext { QStringLiteral("view"), {}, QStringLiteral("window") });
+}
+
+QString QcwShortcutRegistryPrivate::makeSchemeId(const QString& name) const
+{
+    QString slug;
+    for (const auto character : name.toLower())
+    {
+        if (character.isLetterOrNumber())
+        {
+            slug.append(character);
+        }
+        else if (!slug.isEmpty() && !slug.endsWith(QLatin1Char('-')))
+        {
+            slug.append(QLatin1Char('-'));
+        }
+    }
+
+    while (slug.endsWith(QLatin1Char('-')))
+    {
+        slug.chop(1);
+    }
+
+    if (slug.isEmpty())
+    {
+        slug = QStringLiteral("keys");
+    }
+
+    QString candidate = QStringLiteral("scheme-") + slug;
+    int suffix = 2;
+    while (schemes.contains(candidate))
+    {
+        candidate = QStringLiteral("scheme-%1-%2").arg(slug).arg(suffix++);
+    }
+
+    return candidate;
+}
+
+bool QcwShortcutRegistryPrivate::schemeNameExists(const QString& name, const QString& excludeId) const
+{
+    for (auto it = schemes.cbegin(); it != schemes.cend(); ++it)
+    {
+        if (it.key() == excludeId)
+        {
+            continue;
+        }
+
+        const QString displayName =
+            it.key() == QLatin1String("default") ? QcwShortcutRegistry::tr("Default") : it->name;
+        if (QString::compare(displayName, name, Qt::CaseInsensitive) == 0)
+        {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+QString QcwShortcutRegistryPrivate::schemeParent(const QString& schemeId) const
+{
+    const auto it = schemes.constFind(schemeId);
+    return it != schemes.constEnd() ? it->parentId : QString();
+}
+
+void QcwShortcutRegistryPrivate::persistBindings(const QString& schemeId,
+                                                 const QString& commandId,
+                                                 const QString& contextId,
+                                                 const QList<QKeySequence>& sequences,
+                                                 bool remove)
+{
+    QSettings settings = QcwSettings::get();
+    const auto key = schemeGroup(schemeId) + QStringLiteral("/bindings/") + bindingKey(commandId, contextId);
+
+    if (remove)
+    {
+        settings.remove(key);
+        return;
+    }
+
+    QJsonArray array;
+    for (const auto& sequence : sequences)
+    {
+        array.append(sequence.toString(QKeySequence::PortableText));
+    }
+
+    settings.setValue(key, QString::fromUtf8(QJsonDocument { array }.toJson(QJsonDocument::Compact)));
+}
+
+void QcwShortcutRegistryPrivate::persistSchemeName(const QString& schemeId, const QString& name)
+{
+    QSettings settings = QcwSettings::get();
+    settings.setValue(schemeGroup(schemeId) + QStringLiteral("/name"), name);
+}
+
+void QcwShortcutRegistryPrivate::persistSchemeParent(const QString& schemeId, const QString& parentId)
+{
+    QSettings settings = QcwSettings::get();
+    const auto key = schemeGroup(schemeId) + QStringLiteral("/parent");
+    if (parentId.isEmpty())
+    {
+        settings.remove(key);
+    }
+    else
+    {
+        settings.setValue(key, parentId);
+    }
+}
+
+void QcwShortcutRegistryPrivate::removeSchemeGroup(const QString& schemeId)
+{
+    QSettings settings = QcwSettings::get();
+    settings.beginGroup(QString(schemesGroup));
+    settings.remove(schemeId);
+    settings.endGroup();
 }
 
 QT_END_NAMESPACE

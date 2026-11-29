@@ -15,7 +15,6 @@
 #include <QApplication>
 #include <QCheckBox>
 #include <QComboBox>
-#include <QDialog>
 #include <QFile>
 #include <QKeySequenceEdit>
 #include <QLabel>
@@ -25,7 +24,6 @@
 #include <QToolButton>
 #include <QPushButton>
 #include <QSettings>
-#include <QTimer>
 #include <QTemporaryDir>
 
 #include <cstdio>
@@ -104,7 +102,7 @@ int main(int argc, char* argv[])
     settle();
 
     check(page.settingsGroup() == QStringLiteral("keys"), "the page is a top-level keys group");
-    check(page.name() == QStringLiteral("Keys"), "the page is named Keys");
+    check(page.name() == QStringLiteral("Key Bindings"), "the page is named Key Bindings");
 
     auto* table = page.findChild<QcwTableView*>(QStringLiteral("keysTable"));
     check(table != nullptr, "the Keys page uses a QcwTableView");
@@ -144,10 +142,14 @@ int main(int argc, char* argv[])
     filter->clear();
     settle();
 
-    auto* advancedFilterAction = page.findChild<QAction*>(QStringLiteral("keysAdvancedFilterAction"));
-    check(advancedFilterAction && table->contextMenu() &&
-              table->contextMenu()->actions().contains(advancedFilterAction),
-          "the advanced filter is in the table context menu");
+    auto* quickFilterAction = page.findChild<QAction*>(QStringLiteral("keysQuickFilterAction"));
+    check(quickFilterAction && table->contextMenu() &&
+              table->contextMenu()->actions().contains(quickFilterAction),
+          "the quick filter is in the table context menu");
+    auto* clearFiltersAction = page.findChild<QAction*>(QStringLiteral("keysClearFiltersAction"));
+    check(clearFiltersAction && table->contextMenu() &&
+              table->contextMenu()->actions().contains(clearFiltersAction),
+          "Clear Filters is in the table context menu");
     auto* columnFilter = table->action(QcwTableActionIds::FilterByColumn);
     check(columnFilter && columnFilter->isVisible(), "the table's column filter action is enabled");
 
@@ -157,45 +159,19 @@ int main(int argc, char* argv[])
     check(shortcutRegistry->contextParent(QStringLiteral("actionSet:debug")) == QStringLiteral("window"),
           "the page registers the action-set context under window");
 
-    auto* filters = page.findChild<QPushButton*>(QStringLiteral("keysFiltersButton"));
     auto* exportButton = page.findChild<QPushButton*>(QStringLiteral("keysExportButton"));
-    check(filters && filters->isEnabled(), "the advanced Filters button is available");
     check(exportButton && exportButton->isEnabled(), "the Export CSV button is available");
 
-    QTimer::singleShot(0, []
+    filter->setText(QStringLiteral("Keys Save"));
+    settle();
+    check(table->model()->rowCount() == 1, "the quick filter narrows the table again");
+    if (clearFiltersAction)
     {
-        auto* dialog = qobject_cast<QDialog*>(QApplication::activeModalWidget());
-        if (!dialog)
-        {
-            return;
-        }
-
-        if (auto* command = dialog->findChild<QLineEdit*>(QStringLiteral("keysFilterCommand")))
-        {
-            command->setText(QStringLiteral("Keys Save"));
-        }
-        dialog->accept();
-    });
-    if (filters)
-    {
-        filters->click();
+        clearFiltersAction->trigger();
         settle();
     }
-    check(page.filter().commandText == QStringLiteral("Keys Save"),
-          "the Filters dialog writes the page's advanced filter");
-    check(table->model()->rowCount() == 1, "the dialog's command filter narrows the table");
-    page.setFilter({});
-    settle();
-
-    QcwKeysFilter advanced;
-    advanced.commandText = QStringLiteral("Keys Save");
-    page.setFilter(advanced);
-    settle();
-    check(page.filter().commandText == QStringLiteral("Keys Save"), "the advanced filter is retained by the page");
-    check(table->model()->rowCount() == 1, "the advanced command filter narrows the table");
-    page.setFilter({});
-    settle();
-    check(table->model()->rowCount() >= 2, "clearing the advanced filter restores every row");
+    check(filter->text().isEmpty() && table->model()->rowCount() >= 2,
+          "Clear Filters empties the quick filter and restores every row");
 
     auto* keyboardAssist = page.findChild<QCheckBox*>(QStringLiteral("keyAssistKeyboard"));
     auto* mouseAssist = page.findChild<QCheckBox*>(QStringLiteral("keyAssistMouse"));
@@ -245,12 +221,6 @@ int main(int argc, char* argv[])
     check(shortcutRegistry->hasOverride(QStringLiteral("Test/KeysSave"), QStringLiteral("window")),
           "Unbind stores an explicit tombstone over the default");
 
-    QcwKeysFilter userOnly;
-    userOnly.onlyUserModified = true;
-    page.setFilter(userOnly);
-    settle();
-    check(table->model()->rowCount() == 1, "the user-modified filter keeps only the tombstone row");
-
     const auto csvPath = directory.filePath(QStringLiteral("keys.csv"));
     check(page.exportToCsv(csvPath), "the page exports a CSV report");
     QFile csvFile { csvPath };
@@ -263,7 +233,6 @@ int main(int argc, char* argv[])
         check(data.contains("\"U\""), "the CSV marks the user override");
     }
 
-    page.setFilter({});
     check(shortcutRegistry->resetCommand(QStringLiteral("Test/KeysSave")), "the test cleans the override it created");
     commandRegistry->unregisterCommand(QStringLiteral("Test/KeysSave"));
     commandRegistry->unregisterCommand(QStringLiteral("Test/KeysClose"));

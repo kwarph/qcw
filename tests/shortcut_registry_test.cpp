@@ -9,12 +9,15 @@
 #include "QcwShortcutRegistry.h"
 
 #include <QApplication>
+#include <QCoreApplication>
 #include <QFile>
+#include <QProcess>
 #include <QSettings>
 #include <QStringList>
 #include <QTemporaryDir>
 
 #include <cstdio>
+#include <cstring>
 
 namespace
 {
@@ -51,10 +54,53 @@ QList<QKeySequence> sequences(const QString& commandId, const QString& contextId
     return shortcutRegistry->bindings(commandId, contextId);
 }
 
+void registerTestCommands()
+{
+    registerCommand("Test/Save", "Save", key("Ctrl+S"));
+    registerCommand("Test/SaveAs", "Save As", key("Ctrl+Shift+S"));
+    registerCommand("Test/Rename", "Rename", QKeySequence());
+}
+
+void registerTestContext()
+{
+    shortcutRegistry->registerContext(
+        { QStringLiteral("view:demo.ProjectView"), QStringLiteral("Project View"), QStringLiteral("view") });
+}
+
+/// The child-process half of the restart test: a fresh process has no QSettings cache, so this
+/// is where the "saved but not loaded after restart" class of bug shows up.
+int readPersistedBinding(const QString& settingsPath)
+{
+    QcwSettings::initialize([settingsPath]
+    {
+        return QSettings { settingsPath, QSettings::IniFormat };
+    });
+    registerTestCommands();
+    registerTestContext();
+    shortcutRegistry->reload();
+
+    const auto stored = shortcutRegistry->bindings(QStringLiteral("Test/Rename"), QStringLiteral("window"));
+    if (stored != QList<QKeySequence> { key("Ctrl+Alt+R") })
+    {
+        std::fprintf(stderr, "FAIL fresh process did not load the persisted binding (%d value(s))\n",
+                     int(stored.size()));
+        return 1;
+    }
+
+    std::fprintf(stderr, "ok   fresh process loaded the persisted binding\n");
+    return 0;
+}
+
 } // namespace
 
 int main(int argc, char* argv[])
 {
+    if (argc == 3 && std::strcmp(argv[1], "--read-binding") == 0)
+    {
+        QCoreApplication app { argc, argv };
+        return readPersistedBinding(QString::fromLocal8Bit(argv[2]));
+    }
+
     QApplication app { argc, argv };
 
     QTemporaryDir directory;
@@ -70,9 +116,7 @@ int main(int argc, char* argv[])
         return QSettings { settingsPath, QSettings::IniFormat };
     });
 
-    registerCommand("Test/Save", "Save", key("Ctrl+S"));
-    registerCommand("Test/SaveAs", "Save As", key("Ctrl+Shift+S"));
-    registerCommand("Test/Rename", "Rename", QKeySequence());
+    registerTestCommands();
 
     check(shortcutRegistry->registerContext(
               { QStringLiteral("view:demo.ProjectView"), QStringLiteral("Project View"), QStringLiteral("view") }),
@@ -267,6 +311,23 @@ int main(int argc, char* argv[])
             }
         }
         check(found, "the stored key is percent-encoded and flat", keys.join(QStringLiteral(", ")));
+        check(settings.value(QStringLiteral("keys/schemes/default/bindings/Test%2FRename@window"))
+                  .toString()
+                  .contains(QStringLiteral("Ctrl+Alt+R")),
+              "the stable keys group holds the binding");
+    }
+
+    // QSettings' in-process cache can make a write look durable without proving a restarted
+    // process reads it. Verify the restart path in a child process instead of trusting the cache.
+    {
+        QProcess reader;
+        reader.start(QCoreApplication::applicationFilePath(),
+                     { QStringLiteral("--read-binding"), settingsPath });
+        const bool started = reader.waitForStarted(10000);
+        const bool finished = started && reader.waitForFinished(30000);
+        const QString output = QString::fromLocal8Bit(reader.readAllStandardError());
+        check(finished && reader.exitStatus() == QProcess::NormalExit && reader.exitCode() == 0,
+              "a fresh process reloads the persisted binding", output.trimmed());
     }
 
     check(shortcutRegistry->setBindings(QStringLiteral("Test/Save"), QStringLiteral("window"), {}),

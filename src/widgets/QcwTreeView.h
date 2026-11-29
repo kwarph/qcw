@@ -102,7 +102,28 @@ public:
     /// Enables or disables header sorting; the default is enabled.
     void setSortable(bool sortable);
 
+    /**
+     * @brief The menu a right click shows.
+     * @return The application-provided menu installed with setContextMenu(), or the widget's own
+     *         menu when none was installed.
+     */
     QMenu* contextMenu() const;
+
+    /**
+     * @brief Makes @p menu the menu a right click shows, instead of the widget's own menu.
+     * @param menu The host's menu; nullptr restores the widget-owned menu.
+     *
+     * @details A view that composes this widget into a larger context menu — a QcwView with its
+     * own view-specific actions, for example — installs that menu here so late additions and
+     * @c QMenu::aboutToShow handlers on the host menu still apply. The widget appends its
+     * standard actions and separators to @p menu at the end, preserving their order; the
+     * widget-owned menu keeps its own copy, so switching back to nullptr loses nothing.
+     *
+     * Call it after the host has added its view-specific actions, so the standard navigation
+     * entries stay at the bottom of the menu.
+     */
+    void setContextMenu(QMenu* menu);
+
     QAction* action(const QLatin1String& actionId) const;
 
     bool setActionState(const QLatin1String& actionId, qcw::ActionState state);

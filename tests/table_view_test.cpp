@@ -130,6 +130,16 @@ int main(int argc, char* argv[])
     QAction* custom = view.contextMenu()->addAction(QStringLiteral("Custom Action"));
     check(view.contextMenu()->actions().contains(custom), "a custom action can be inserted");
 
+    QMenu hostMenu;
+    QAction* hostAction = hostMenu.addAction(QStringLiteral("Host Action"));
+    view.setContextMenu(&hostMenu);
+    check(view.contextMenu() == &hostMenu, "setContextMenu installs the host menu");
+    check(hostMenu.actions().first() == hostAction, "the host action keeps its position");
+    check(hostMenu.actions().contains(config), "the standard action is appended to the host menu");
+    view.setContextMenu(nullptr);
+    check(view.contextMenu() != &hostMenu && view.contextMenu()->actions().contains(config),
+          "clearing the host menu restores the view menu");
+
     view.selectRow(0);
     settle();
     view.copySelection();

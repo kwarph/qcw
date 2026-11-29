@@ -49,6 +49,8 @@ public:
     QAbstractItemModel* sourceModel { nullptr };
     QcwTreeProxyModel* proxyModel { nullptr };
     QMenu* menu { nullptr };
+    // The application-provided menu a right click shows instead of menu, or nullptr.
+    QMenu* externalMenu { nullptr };
     QMap<QString, QAction*> actions;
     QMap<QString, qcw::ActionState> actionStates;
     QAction* showFilterBarAction { nullptr };
@@ -284,7 +286,8 @@ void QcwTreeViewPrivate::updateFilterBarGeometry()
 void QcwTreeViewPrivate::showContextMenu(const QPoint& position)
 {
     updateActionsState();
-    menu->exec(owner->viewport()->mapToGlobal(position));
+    QMenu* shown = externalMenu ? externalMenu : menu;
+    shown->exec(owner->viewport()->mapToGlobal(position));
 }
 
 QStringList QcwTreeViewPrivate::indexPath(const QModelIndex& index) const
@@ -503,7 +506,44 @@ void QcwTreeView::setSortable(bool sortable)
 
 QMenu* QcwTreeView::contextMenu() const
 {
-    return impl->menu;
+    return impl->externalMenu ? impl->externalMenu : impl->menu;
+}
+
+void QcwTreeView::setContextMenu(QMenu* menu)
+{
+    if (menu == impl->externalMenu)
+    {
+        return;
+    }
+
+    // Take the entries this widget contributed out of the previous host menu, so moving the
+    // tree to another host does not leave them behind. Only the widget-owned entries are
+    // removed; host entries and the host's own separators are untouched.
+    if (impl->externalMenu)
+    {
+        for (auto* action : impl->menu->actions())
+        {
+            impl->externalMenu->removeAction(action);
+        }
+    }
+
+    impl->externalMenu = menu;
+    if (!menu || menu == impl->menu)
+    {
+        impl->externalMenu = nullptr;
+        return;
+    }
+
+    // Append after the host's view-specific actions, so the generic tree navigation stays at
+    // the bottom of the menu, which is where the gusu views had it before they used this
+    // widget. The widget-owned menu keeps its copy for a later setContextMenu(nullptr).
+    for (auto* action : impl->menu->actions())
+    {
+        if (!menu->actions().contains(action))
+        {
+            menu->addAction(action);
+        }
+    }
 }
 
 QAction* QcwTreeView::action(const QLatin1String& actionId) const

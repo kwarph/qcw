@@ -36,6 +36,7 @@
 #include <QMenu>
 #include <QMessageBox>
 #include <QPushButton>
+#include <QSet>
 #include <QSignalBlocker>
 #include <QTableWidget>
 #include <QTextStream>
@@ -44,10 +45,7 @@
 #include <QTreeWidget>
 #include <QTreeWidgetItemIterator>
 #include <QVBoxLayout>
-#include <QTimer>
 
-#include <algorithm>
-#include <functional>
 #include <optional>
 #include <utility>
 
@@ -55,11 +53,6 @@ QT_BEGIN_NAMESPACE
 
 namespace
 {
-
-QString tr(const char* text)
-{
-    return QCoreApplication::translate("QcwKeysPreferencesPage", text);
-}
 
 enum KeysRole
 {
@@ -261,13 +254,6 @@ public:
         endFilterChange(Direction::Rows);
     }
 
-    void setFilter(const QcwKeysFilter& filter)
-    {
-        beginFilterChange();
-        mFilter = filter;
-        endFilterChange(Direction::Rows);
-    }
-
 protected:
     bool filterAcceptsRow(int sourceRow, const QModelIndex& sourceParent) const override
     {
@@ -282,70 +268,11 @@ protected:
             return false;
         }
 
-        auto* keysModel = static_cast<QcwKeysTableModel*>(sourceModel());
-        const auto row = keysModel->rowAt(sourceRow);
-        if (!row)
-        {
-            return true;
-        }
-
-        if (!mFilter.includeUnbound && row->sequence.isEmpty())
-        {
-            return false;
-        }
-        if (mFilter.onlyConflicts && !row->conflict)
-        {
-            return false;
-        }
-        if (mFilter.onlyUserModified && !row->userDefined)
-        {
-            return false;
-        }
-        if (!mFilter.commandText.isEmpty())
-        {
-            const auto haystack = row->label.isEmpty() ? row->commandId : row->label;
-            if (!haystack.contains(mFilter.commandText, Qt::CaseInsensitive) &&
-                !row->commandId.contains(mFilter.commandText, Qt::CaseInsensitive))
-            {
-                return false;
-            }
-        }
-        if (!mFilter.bindingText.isEmpty() &&
-            !row->sequence.toString(QKeySequence::NativeText).contains(mFilter.bindingText, Qt::CaseInsensitive))
-        {
-            return false;
-        }
-        if (!mFilter.contextIds.isEmpty())
-        {
-            bool matches = false;
-            for (const auto& selected : mFilter.contextIds)
-            {
-                if (shortcutRegistry->isContextAncestor(selected, row->contextId))
-                {
-                    matches = true;
-                    break;
-                }
-            }
-            if (!matches)
-            {
-                return false;
-            }
-        }
-        if (!mFilter.categories.isEmpty())
-        {
-            const auto category = row->category.isEmpty() ? QcwKeysPreferencesPage::tr("Application") : row->category;
-            if (!mFilter.categories.contains(category))
-            {
-                return false;
-            }
-        }
-
         return true;
     }
 
 private:
     QString mQuery;
-    QcwKeysFilter mFilter;
 };
 
 } // namespace
@@ -389,6 +316,7 @@ public:
     QcwTableView* tableView { nullptr };
     QcwKeysTableModel* model { nullptr };
     QcwKeysProxyModel* proxy { nullptr };
+    QGroupBox* detailWidget { nullptr };
     QLabel* nameCaption { nullptr };
     QLabel* nameLabel { nullptr };
     QLabel* descriptionCaption { nullptr };
@@ -461,8 +389,8 @@ void QcwKeysPreferencesPagePrivate::setupUi()
     tableView->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
 
     // Keep the table's filter actions available: the Keys page uses the proxy's column filters
-    // and puts the quick/advanced filter commands in the same context menu. The other local
-    // actions would duplicate the command-binding UI or add unrelated table features.
+    // and puts the quick-filter commands in the same context menu. The other local actions
+    // would duplicate the command-binding UI or add unrelated table features.
     for (const auto& actionId :
          { QcwTableActionIds::Copy, QcwTableActionIds::ConfigView, QcwTableActionIds::AdjustColumnsWidth,
            QcwTableActionIds::GotoLine, QcwTableActionIds::ExportToCSV, QcwTableActionIds::AdjustColumnWidthByHeader,
@@ -499,7 +427,6 @@ void QcwKeysPreferencesPagePrivate::setupUi()
     QObject::connect(clearFiltersAction, &QAction::triggered, owner, [this]
     {
         filterEdit->clear();
-        proxy->setFilter({});
         proxy->clearAllFilters();
     });
 
@@ -519,8 +446,7 @@ void QcwKeysPreferencesPagePrivate::setupUi()
     buttonLayout->addWidget(exportButton);
     layout->addLayout(buttonLayout);
 
-    auto* detailWidget = new QGroupBox { owner };
-    detailWidget->setTitle(QcwKeysPreferencesPage::tr("Command Details"));
+    detailWidget = new QGroupBox { owner };
     auto* detailLayout = new QHBoxLayout { detailWidget };
     detailLayout->setContentsMargins(6, 6, 6, 6);
     detailLayout->setSpacing(9);
@@ -722,6 +648,7 @@ void QcwKeysPreferencesPagePrivate::retranslateUi()
     // The labels created in setupUi() are not stored; a language change re-creates the visible
     // text through a full rebuild of the model and the buttons.
     schemeCaption->setText(QcwKeysPreferencesPage::tr("Scheme:"));
+    detailWidget->setTitle(QcwKeysPreferencesPage::tr("Command Details"));
     nameCaption->setText(QcwKeysPreferencesPage::tr("Name:"));
     descriptionCaption->setText(QcwKeysPreferencesPage::tr("Description:"));
     bindingCaption->setText(QcwKeysPreferencesPage::tr("Binding:"));
@@ -1236,12 +1163,6 @@ void QcwKeysPreferencesPagePrivate::setOwnChange(bool own)
 }
 
 // -----------------------------------------------------------------------------
-
-bool QcwKeysFilter::isEmpty() const
-{
-    return commandText.isEmpty() && bindingText.isEmpty() && contextIds.isEmpty() && categories.isEmpty() &&
-           includeUnbound && !onlyConflicts && !onlyUserModified;
-}
 
 QcwKeysPreferencesPage::QcwKeysPreferencesPage(QWidget* parent) :
     QcwPreferencesPage { parent }, impl { new QcwKeysPreferencesPagePrivate { this } }

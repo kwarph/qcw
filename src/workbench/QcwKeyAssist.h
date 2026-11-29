@@ -21,7 +21,7 @@ class QcwKeyAssistPrivate;
  *
  * @details When enabled, the window calls showFor() after a command runs from the keyboard or the
  * mouse and the overlay names the command and its active sequences for a short time. The
- * keyboard/mouse switches live under @c general/keys/keyAssist and default to off; the Keys page
+ * keyboard/mouse switches live under @c keys/keyAssist and default to off; the Keys page
  * edits them. The class records the last input source with an application event filter, because
  * QAction::triggered() does not say whether a key or the mouse caused it.
  *

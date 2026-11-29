@@ -359,6 +359,8 @@ public:
     QcwTableModel* sourceModel { nullptr };
     QcwTableProxyModel* proxyModel { nullptr };
     QMenu* menu { nullptr };
+    // The application-provided menu a right click shows instead of menu, or nullptr.
+    QMenu* externalMenu { nullptr };
     QMap<QString, QAction*> actions;
     QMap<QString, qcw::ActionState> actionStates;
     QMetaObject::Connection selectionConnection;
@@ -722,7 +724,8 @@ void QcwTableViewPrivate::showContextMenu(const QPoint& position)
         actionClearFilterOnColumn->setData(column);
     }
 
-    menu->exec(owner->viewport()->mapToGlobal(position));
+    QMenu* shown = externalMenu ? externalMenu : menu;
+    shown->exec(owner->viewport()->mapToGlobal(position));
 }
 
 void QcwTableViewPrivate::syncCheckableActions()
@@ -793,7 +796,42 @@ QcwTableProxyModel* QcwTableView::proxyModel() const
 
 QMenu* QcwTableView::contextMenu() const
 {
-    return impl->menu;
+    return impl->externalMenu ? impl->externalMenu : impl->menu;
+}
+
+void QcwTableView::setContextMenu(QMenu* menu)
+{
+    if (menu == impl->externalMenu)
+    {
+        return;
+    }
+
+    // Take the entries this view contributed out of the previous host menu; leaving them there
+    // would duplicate the standard actions when the view is moved to another host.
+    if (impl->externalMenu)
+    {
+        for (auto* action : impl->menu->actions())
+        {
+            impl->externalMenu->removeAction(action);
+        }
+    }
+
+    impl->externalMenu = menu;
+    if (!menu || menu == impl->menu)
+    {
+        impl->externalMenu = nullptr;
+        return;
+    }
+
+    // Append after the host's view-specific actions, then keep the view-owned copy intact for a
+    // later setContextMenu(nullptr).
+    for (auto* action : impl->menu->actions())
+    {
+        if (!menu->actions().contains(action))
+        {
+            menu->addAction(action);
+        }
+    }
 }
 
 QAction* QcwTableView::action(const QLatin1String& actionId) const

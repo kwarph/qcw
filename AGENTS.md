@@ -181,7 +181,7 @@ publisher and its subscribers, documented next to the interface, not by the fram
 
 `QcwShortcutRegistry` is the user layer on top of the command catalog. `QcwCommandInfo::defaultShortcut`
 is the declaration's default and is interpreted as a binding in the `window` context; the registry
-stores named schemes, user overrides and explicit unbinds under `general/keys` and resolves the
+stores named schemes, user overrides and explicit unbinds under `keys` and resolves the
 sequences a window applies for its active `window` + `view`/`view:<type>` + `actionSet:<id>` chain. It never changes a
 handler: whether a command can run is still the handler's answer.
 
@@ -199,8 +199,9 @@ handler: whether a command can run is still the handler's answer.
   application that wants one of them in the Keys page registers a command whose handler calls
   the widget action. The widget does not include the shortcut registry.
 - The Keys page is `QcwKeysPreferencesPage`, registered under the top-level `keys` group (its
-  data stays under `general/keys`), and uses `QcwTableView` for its table. It is process-wide and ignores a project-scoped preferences provider, like the
-  Appearance page. Its advanced filter is session state; the CSV export is a report only.
+  data uses the same `keys` group), and uses `QcwTableView` for its table. It is process-wide and
+  ignores a project-scoped preferences provider, like the Appearance page. The quick filter is
+  session state; the CSV export is a report only.
 - `QcwKeyAssist` owns the small overlay and installs an application event filter to remember the
   last input source. It is not a registry: do not add it to the "Copies" ownership model.
 

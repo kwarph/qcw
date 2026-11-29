@@ -220,6 +220,10 @@ The widgets follow the action API already used by `QcwTabFolder` in qcw-docking:
 
 - a struct of stable `QLatin1String` action ids;
 - one `QMenu` built by the widget and returned by `contextMenu()`;
+- `setContextMenu(menu)` lets a composing view lend the widget its own menu, so view-specific
+  entries added later and their `QMenu::aboutToShow` handlers still apply; the widget appends
+  its standard actions after the host's actions and `setContextMenu(nullptr)` restores the
+  widget-owned menu;
 - `action(id)` for the standard `QAction`s;
 - `setActionState(id, state)` / `actionState(id)` for a persistent enable/hide override;
 - custom actions inserted through `contextMenu()` are left alone by the widget's per-click
