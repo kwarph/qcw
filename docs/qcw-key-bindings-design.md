@@ -847,7 +847,7 @@ runs. Until then the page does not show the checkboxes, so there is no dead UI.
 | `QcwKeysPreferencesPage` on `QcwTableView` | Done |
 | `QcwWorkbench::initialize()` reload and page registration | Done |
 | `shortcut_registry_test`, `window_shortcut_test`, `keys_preferences_page_test` | Done; all pass |
-| Translations for the new strings | Pending |
+| Translations for the new strings | Done |
 | Demo view contexts (`demo.ProjectView` / `demo.TextEditor`) | Done |
 | Phase 2 (filters, CSV, key assist, action-set contexts, plugin schemes) | Pending |
 
@@ -894,7 +894,7 @@ Acceptance criteria:
 - The full test suite passes, including the existing command, palette and window tests under
   `QCW_TEST_AUTOCLOSE`.
 
-Phase 1 is implemented; only the translation catalog entries remain from the deliverable list.
+Phase 1 is complete and ships in QCW 2.5.0.
 
 ### 9.2 Phase 2 — management and learning features (a later minor release)
 

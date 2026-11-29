@@ -7,7 +7,7 @@ tab folders that dock, float and minimize, and plugins that contribute views and
 application starts from a working shell and adds its own features as plugins.
 
 - C++17, Qt 6.10+ (Widgets, Svg), CMake 3.23+
-- Library target `qcommonworkbench`, version 2.0.0
+- Library target `qcommonworkbench`, version 2.5.0
 - Docking widgets come from the companion **qcw-docking** library (`QCWDOCK::qcwdocking`), bundled as a git submodule
 - BSD-3-Clause
 
@@ -147,7 +147,7 @@ tag is that number prefixed with `v`:
 ```cmake
 # Single source of truth for the library version; release tags are v${PROJECT_VERSION}.
 project(qcw
-    VERSION 2.0.0
+    VERSION 2.5.0
     LANGUAGES CXX
 )
 ```
@@ -158,7 +158,7 @@ three digits move like this:
 
 | Change | Version |
 |---|---|
-| A fix — a crash, a wrong result or a demo-only correction that leaves the public headers alone | patch, `2.0.x` |
+| A fix — a crash, a wrong result or a demo-only correction that leaves the public headers alone | patch, `2.5.x` |
 | An addition — a new class, method, signal, command or topic, or a deprecation that keeps the old API working; existing applications and compiled plugins keep working | minor, `2.x.0` |
 | A break — removing or renaming public API, changing a signature, behaviour or ownership contract, raising the minimum Qt version, or changing a plugin interface's vtable or IID | major, `x.0.0` |
 
@@ -173,6 +173,12 @@ three digits move like this:
 > `*` marker only, and its color comes from `QcwTabFolder::setTabTextColor()` (or the
 > renderer default). Rebuild code that subclasses `QcwTabFolderRenderer`. The break ships
 > as the minor release 2.4.0 for the same pre-adoption reason.
+
+> **2.5.0 compatibility note — Qt 6.10.** This release adds user key bindings and the reusable
+> `QcwTableView` / `QcwTreeView` widgets. It raises the minimum Qt to 6.10 because
+> `QcwTableProxyModel` uses `beginFilterChange()` / `endFilterChange()`. The plugin interfaces
+> are unchanged; rebuild dependent code against Qt 6.10. The minimum-Qt change ships as the
+> minor release 2.5.0 for the same pre-adoption reason.
 
 The docking widgets version independently, as **qcw-docking** 2.x. QCW 2.4+ requires a
 qcwdocking 2.x release; the installed `qcwConfig.cmake` asks for one through

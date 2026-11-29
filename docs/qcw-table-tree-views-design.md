@@ -476,8 +476,8 @@ Other actions can follow later without changing the QCW widget.
 | `table_model_test`, `table_view_test`, `tree_view_test` | Done; all three pass |
 | Three tree icons (`ExpandAll`, `CollapseAll`, `Filter`) | Done; `theme_icons_test` updated |
 | Qt 6.10 minimum in CMake/README | Done |
-| Translations for the new strings | Pending |
-| gusu wrapper migration | Pending |
+| Translations for the new strings | Done |
+| gusu wrapper migration | Done in the gusu repository |
 | QCW demo usage of the new views | Pending |
 | First in-tree consumer: `QcwKeysPreferencesPage` uses `QcwTableView` for its table | Done |
 
@@ -591,7 +591,7 @@ Implementation notes that differ from the plan:
    business hooks (`postSetupUi`, `prepareExtraActions`, `updateActionsState`) and the state
    forwarding, and migrate one widget class at a time (tree first: 7 views, fewer dependencies;
    table second: 3 views).
-9. **Translations.** About 45 new strings need QCW catalog entries; a missing translation falls
+9. **Translations.** The new strings are in the QCW catalogs; a missing translation still falls
    back to English.
 
 ---

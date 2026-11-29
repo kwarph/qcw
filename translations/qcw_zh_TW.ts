@@ -4,7 +4,7 @@
     <context>
         <name>EditorService</name>
         <message>
-            <location filename="../home/lei/Projects/Clients/qcw/examples/workbench_demo/plugins/texteditor/EditorService.cpp" line="+97" />
+            <location filename="../examples/workbench_demo/plugins/texteditor/EditorService.cpp" line="+97" />
             <location line="+15" />
             <source>The selected file is not open in an editor.</source>
             <translation>所選檔案未在編輯器中開啟。</translation>
@@ -13,12 +13,12 @@
     <context>
         <name>FocusPerspectiveCreator</name>
         <message>
-            <location filename="../home/lei/Projects/Clients/qcw/examples/workbench_demo/plugins/focusperspective/FocusPerspectiveCreator.cpp" line="+17" />
+            <location filename="../examples/workbench_demo/plugins/focusperspective/FocusPerspectiveCreator.cpp" line="+17" />
             <source>Focus</source>
             <translation>聚焦</translation>
         </message>
         <message>
-            <location filename="../home/lei/Projects/Clients/qcw/examples/workbench_demo/plugins/focusperspective/PluginInfo.h" line="+6" />
+            <location filename="../examples/workbench_demo/plugins/focusperspective/PluginInfo.h" line="+6" />
             <source>Project perspective without the log view</source>
             <translation>不含記錄檢視的專案透視圖</translation>
         </message>
@@ -31,7 +31,7 @@
     <context>
         <name>LogView</name>
         <message>
-            <location filename="../home/lei/Projects/Clients/qcw/examples/workbench_demo/plugins/logview/LogView.cpp" line="+284" />
+            <location filename="../examples/workbench_demo/plugins/logview/LogView.cpp" line="+284" />
             <source>Clear Log</source>
             <translation>清除記錄</translation>
         </message>
@@ -79,7 +79,7 @@
     <context>
         <name>LogViewAppearancePreferencesPage</name>
         <message>
-            <location filename="../home/lei/Projects/Clients/qcw/examples/workbench_demo/plugins/logview/LogViewAppearancePreferencesPage.cpp" line="+38" />
+            <location filename="../examples/workbench_demo/plugins/logview/LogViewAppearancePreferencesPage.cpp" line="+36" />
             <source>Font:</source>
             <translation>字型:</translation>
         </message>
@@ -89,7 +89,7 @@
             <translation>記錄檢視器</translation>
         </message>
         <message>
-            <location line="+7" />
+            <location line="+8" />
             <source>Font</source>
             <translation>字型</translation>
         </message>
@@ -102,12 +102,12 @@
     <context>
         <name>LogViewCreator</name>
         <message>
-            <location filename="../home/lei/Projects/Clients/qcw/examples/workbench_demo/plugins/logview/LogViewCreator.cpp" line="+14" />
+            <location filename="../examples/workbench_demo/plugins/logview/LogViewCreator.cpp" line="+14" />
             <source>Log</source>
             <translation>記錄</translation>
         </message>
         <message>
-            <location filename="../home/lei/Projects/Clients/qcw/examples/workbench_demo/plugins/logview/PluginInfo.h" line="+6" />
+            <location filename="../examples/workbench_demo/plugins/logview/PluginInfo.h" line="+6" />
             <source>A read-only log output view</source>
             <translation>唯讀的記錄輸出檢視</translation>
         </message>
@@ -120,25 +120,35 @@
     <context>
         <name>MainWindow</name>
         <message>
-            <location filename="../home/lei/Projects/Clients/qcw/examples/workbench_demo/app/MainWindow.cpp" line="+38" />
-            <location line="+265" />
+            <location filename="../examples/workbench_demo/app/MainWindow.cpp" line="+39" />
+            <location line="+267" />
             <source>No editor is open</source>
             <translation>尚未開啟編輯器</translation>
         </message>
         <message>
-            <location line="-260" />
-            <location line="+264" />
+            <location line="-262" />
+            <location line="+266" />
             <source>Open a file from the Project view to edit it here.</source>
             <translation>請從「專案」檢視開啟檔案，即可在此編輯。</translation>
         </message>
         <message>
-            <location line="-202" />
-            <location line="+178" />
+            <location line="-209" />
+            <location line="+185" />
             <source>Workbench Demo</source>
             <translation>工作台示範</translation>
         </message>
         <message>
-            <location line="-161" />
+            <location line="-171" />
+            <source>Project View</source>
+            <translation>專案檢視</translation>
+        </message>
+        <message>
+            <location line="+2" />
+            <source>Text Editor</source>
+            <translation>文字編輯器</translation>
+        </message>
+        <message>
+            <location line="+8" />
             <location line="+170" />
             <source>Main</source>
             <translation>主介面</translation>
@@ -204,7 +214,7 @@
     <context>
         <name>NotesPlugin</name>
         <message>
-            <location filename="../home/lei/Projects/Clients/qcw/examples/workbench_demo/plugins/notes/NotesPlugin.cpp" line="+42" />
+            <location filename="../examples/workbench_demo/plugins/notes/NotesPlugin.cpp" line="+42" />
             <source>The notes store changed; subscribers read the full list through INotesService.</source>
             <translation>筆記儲存已變更；訂閱者透過 INotesService 讀取完整清單。</translation>
         </message>
@@ -224,7 +234,7 @@
             <translation>筆記</translation>
         </message>
         <message>
-            <location filename="../home/lei/Projects/Clients/qcw/examples/workbench_demo/plugins/notes/PluginInfo.h" line="+13" />
+            <location filename="../examples/workbench_demo/plugins/notes/PluginInfo.h" line="+13" />
             <source>A notes store with no view of its own</source>
             <translation>一個沒有自帶檢視的筆記儲存</translation>
         </message>
@@ -237,7 +247,7 @@
     <context>
         <name>NotesPreferencesPage</name>
         <message>
-            <location filename="../home/lei/Projects/Clients/qcw/examples/workbench_demo/plugins/notes/NotesPreferencesPage.cpp" line="+34" />
+            <location filename="../examples/workbench_demo/plugins/notes/NotesPreferencesPage.cpp" line="+33" />
             <source>Append every new note to the log</source>
             <translation>將每則新筆記附加到記錄</translation>
         </message>
@@ -250,7 +260,7 @@
     <context>
         <name>NotesView</name>
         <message>
-            <location filename="../home/lei/Projects/Clients/qcw/examples/workbench_demo/plugins/notes/NotesView.cpp" line="+19" />
+            <location filename="../examples/workbench_demo/plugins/notes/NotesView.cpp" line="+19" />
             <location line="+8" />
             <source>(empty note)</source>
             <translation>（空白筆記）</translation>
@@ -298,7 +308,7 @@
     <context>
         <name>NotesViewCreator</name>
         <message>
-            <location filename="../home/lei/Projects/Clients/qcw/examples/workbench_demo/plugins/notes/NotesViewCreator.cpp" line="+13" />
+            <location filename="../examples/workbench_demo/plugins/notes/NotesViewCreator.cpp" line="+13" />
             <source>Notes</source>
             <translation>筆記</translation>
         </message>
@@ -306,7 +316,7 @@
     <context>
         <name>OutlineView</name>
         <message>
-            <location filename="../home/lei/Projects/Clients/qcw/examples/workbench_demo/plugins/outlineview/OutlineView.cpp" line="+82" />
+            <location filename="../examples/workbench_demo/plugins/outlineview/OutlineView.cpp" line="+82" />
             <location line="+42" />
             <source>Symbol</source>
             <translation>符號</translation>
@@ -339,12 +349,12 @@
     <context>
         <name>OutlineViewCreator</name>
         <message>
-            <location filename="../home/lei/Projects/Clients/qcw/examples/workbench_demo/plugins/outlineview/OutlineViewCreator.cpp" line="+12" />
+            <location filename="../examples/workbench_demo/plugins/outlineview/OutlineViewCreator.cpp" line="+12" />
             <source>Outline</source>
             <translation>大綱</translation>
         </message>
         <message>
-            <location filename="../home/lei/Projects/Clients/qcw/examples/workbench_demo/plugins/outlineview/PluginInfo.h" line="+6" />
+            <location filename="../examples/workbench_demo/plugins/outlineview/PluginInfo.h" line="+6" />
             <source>A symbol outline of the current editor</source>
             <translation>目前編輯器的符號大綱</translation>
         </message>
@@ -357,7 +367,7 @@
     <context>
         <name>ProjectFilterDialog</name>
         <message>
-            <location filename="../home/lei/Projects/Clients/qcw/examples/workbench_demo/plugins/projectview/ProjectFilterDialog.cpp" line="+18" />
+            <location filename="../examples/workbench_demo/plugins/projectview/ProjectFilterDialog.cpp" line="+18" />
             <source>Case sensitive</source>
             <translation>區分大小寫</translation>
         </message>
@@ -405,7 +415,7 @@
     <context>
         <name>ProjectPerspectiveCreator</name>
         <message>
-            <location filename="../home/lei/Projects/Clients/qcw/examples/workbench_demo/plugins/projectperspective/PluginInfo.h" line="+6" />
+            <location filename="../examples/workbench_demo/plugins/projectperspective/PluginInfo.h" line="+6" />
             <source>Project perspective with a log view</source>
             <translation>含記錄檢視的專案透視圖</translation>
         </message>
@@ -415,7 +425,7 @@
             <translation>左側為專案瀏覽器，右側為共用編輯器資料夾，其下方為記錄檢視。</translation>
         </message>
         <message>
-            <location filename="../home/lei/Projects/Clients/qcw/examples/workbench_demo/plugins/projectperspective/ProjectPerspectiveCreator.cpp" line="+17" />
+            <location filename="../examples/workbench_demo/plugins/projectperspective/ProjectPerspectiveCreator.cpp" line="+17" />
             <source>Project</source>
             <translation>專案</translation>
         </message>
@@ -423,7 +433,7 @@
     <context>
         <name>ProjectView</name>
         <message>
-            <location filename="../home/lei/Projects/Clients/qcw/examples/workbench_demo/plugins/projectview/ProjectView.cpp" line="+178" />
+            <location filename="../examples/workbench_demo/plugins/projectview/ProjectView.cpp" line="+178" />
             <location line="+115" />
             <source>No project is open</source>
             <translation>尚未開啟專案</translation>
@@ -796,7 +806,7 @@
     <context>
         <name>ProjectViewCreator</name>
         <message>
-            <location filename="../home/lei/Projects/Clients/qcw/examples/workbench_demo/plugins/projectview/PluginInfo.h" line="+6" />
+            <location filename="../examples/workbench_demo/plugins/projectview/PluginInfo.h" line="+6" />
             <source>A small project folder browser</source>
             <translation>小巧的專案資料夾瀏覽器</translation>
         </message>
@@ -806,7 +816,7 @@
             <translation>建立、重新命名、移動與刪除檔案，在共用文字編輯器資料夾中開啟它們，並記錄每一項操作。</translation>
         </message>
         <message>
-            <location filename="../home/lei/Projects/Clients/qcw/examples/workbench_demo/plugins/projectview/ProjectViewCreator.cpp" line="+14" />
+            <location filename="../examples/workbench_demo/plugins/projectview/ProjectViewCreator.cpp" line="+14" />
             <source>Projects</source>
             <translation>專案</translation>
         </message>
@@ -819,7 +829,7 @@
     <context>
         <name>QObject</name>
         <message>
-            <location filename="../home/lei/Projects/Clients/qcw/src/core/QcwPluginLoader.cpp" line="+80" />
+            <location filename="../src/core/QcwPluginLoader.cpp" line="+80" />
             <location line="+7" />
             <source>Loading Plugin Failed</source>
             <translation>插件載入失敗</translation>
@@ -843,7 +853,7 @@
     <context>
         <name>QcwAppearancePreferencesPage</name>
         <message>
-            <location filename="../home/lei/Projects/Clients/qcw/src/workbench/QcwAppearancePreferencesPage.cpp" line="+236" />
+            <location filename="../src/workbench/QcwAppearancePreferencesPage.cpp" line="+236" />
             <source>Appearance</source>
             <translation>外觀</translation>
         </message>
@@ -937,7 +947,7 @@
     <context>
         <name>QcwBuiltinCommands</name>
         <message>
-            <location filename="../home/lei/Projects/Clients/qcw/src/workbench/QcwBuiltinCommands.cpp" line="+135" />
+            <location filename="../src/workbench/QcwBuiltinCommands.cpp" line="+135" />
             <source>Open Application Directory...</source>
             <translation>開啟應用程式目錄...</translation>
         </message>
@@ -1155,7 +1165,7 @@
     <context>
         <name>QcwCommandPalette</name>
         <message>
-            <location filename="../home/lei/Projects/Clients/qcw/src/workbench/QcwCommandPalette.cpp" line="+201" />
+            <location filename="../src/workbench/QcwCommandPalette.cpp" line="+201" />
             <source>Command Palette</source>
             <translation>命令面板</translation>
         </message>
@@ -1181,9 +1191,289 @@
         </message>
     </context>
     <context>
+        <name>QcwFilterDialog</name>
+        <message>
+            <location filename="../src/widgets/QcwTableView.cpp" line="+182" />
+            <source>&amp;Include</source>
+            <translation>包含(&amp;I)</translation>
+        </message>
+        <message>
+            <location line="+1" />
+            <source>&amp;Exclude</source>
+            <translation>排除(&amp;E)</translation>
+        </message>
+        <message>
+            <location line="+13" />
+            <source>Filter by Column</source>
+            <translation>按欄過濾</translation>
+        </message>
+        <message>
+            <location line="+1" />
+            <source>Filter by</source>
+            <translation>過濾條件</translation>
+        </message>
+        <message>
+            <location line="+1" />
+            <source>Search items...</source>
+            <translation>搜尋項目...</translation>
+        </message>
+        <message>
+            <location line="+1" />
+            <source>Select &amp;All</source>
+            <translation>全選(&amp;A)</translation>
+        </message>
+        <message>
+            <location line="+8" />
+            <source>Filter by %1</source>
+            <translation>按 %1 過濾</translation>
+        </message>
+        <message>
+            <location line="+28" />
+            <source>&amp;Copy</source>
+            <translation>複製(&amp;C)</translation>
+        </message>
+        <message>
+            <location line="+3" />
+            <source>Copy the current selection's contents to the clipboard</source>
+            <translation>將目前選取內容複製到剪貼簿</translation>
+        </message>
+    </context>
+    <context>
+        <name>QcwGotoLineDialog</name>
+        <message>
+            <location line="-178" />
+            <source>Enter line number (1 .. %1):</source>
+            <translation>輸入行號 (1 .. %1)：</translation>
+        </message>
+        <message>
+            <location line="+15" />
+            <source>&amp;Go to Line</source>
+            <translation>移到行(&amp;G)</translation>
+        </message>
+        <message>
+            <location line="+1" />
+            <source>Go to Line</source>
+            <translation>移到行</translation>
+        </message>
+    </context>
+    <context>
+        <name>QcwKeysPreferencesPage</name>
+        <message>
+            <location filename="../src/workbench/QcwKeysPreferencesPage.cpp" line="+79" />
+            <source>Press the new shortcut:</source>
+            <translation>按下新的快速鍵：</translation>
+        </message>
+        <message>
+            <location line="+271" />
+            <location line="+220" />
+            <source>Copy Scheme...</source>
+            <translation>複製方案...</translation>
+        </message>
+        <message>
+            <location line="-219" />
+            <location line="+220" />
+            <source>Rename Scheme...</source>
+            <translation>重新命名方案...</translation>
+        </message>
+        <message>
+            <location line="-219" />
+            <location line="+220" />
+            <source>Delete Scheme...</source>
+            <translation>刪除方案...</translation>
+        </message>
+        <message>
+            <location line="-211" />
+            <location line="+205" />
+            <source>Filter commands...</source>
+            <translation>過濾命令...</translation>
+        </message>
+        <message>
+            <location line="-146" />
+            <location line="+154" />
+            <source>Command</source>
+            <translation>命令</translation>
+        </message>
+        <message>
+            <location line="-154" />
+            <location line="+154" />
+            <source>When</source>
+            <translation>生效範圍</translation>
+        </message>
+        <message>
+            <location line="-146" />
+            <location line="+139" />
+            <location line="+316" />
+            <source>Copy Command</source>
+            <translation>複製命令</translation>
+        </message>
+        <message>
+            <location line="-454" />
+            <location line="+139" />
+            <source>Unbind Command</source>
+            <translation>解除綁定</translation>
+        </message>
+        <message>
+            <location line="-138" />
+            <location line="+139" />
+            <source>Restore Command</source>
+            <translation>還原命令</translation>
+        </message>
+        <message>
+            <location line="-10" />
+            <source>Scheme:</source>
+            <translation>方案：</translation>
+        </message>
+        <message>
+            <location line="+1" />
+            <source>Name:</source>
+            <translation>名稱：</translation>
+        </message>
+        <message>
+            <location line="+1" />
+            <source>Description:</source>
+            <translation>描述：</translation>
+        </message>
+        <message>
+            <location line="+1" />
+            <source>Binding:</source>
+            <translation>綁定：</translation>
+        </message>
+        <message>
+            <location line="+1" />
+            <source>When:</source>
+            <translation>生效範圍：</translation>
+        </message>
+        <message>
+            <location line="+1" />
+            <source>Conflicts:</source>
+            <translation>衝突：</translation>
+        </message>
+        <message>
+            <location line="+1" />
+            <source>Manage key schemes</source>
+            <translation>管理按鍵方案</translation>
+        </message>
+        <message>
+            <location line="+248" />
+            <location line="+54" />
+            <location line="+33" />
+            <source>Shortcut Conflict</source>
+            <translation>快速鍵衝突</translation>
+        </message>
+        <message>
+            <location line="-86" />
+            <location line="+87" />
+            <source>That shortcut is already used in this When context.</source>
+            <translation>該快速鍵已在此生效範圍中使用。</translation>
+        </message>
+        <message>
+            <location line="-33" />
+            <source>That shortcut is already used in the target When context.</source>
+            <translation>該快速鍵已在目標生效範圍中使用。</translation>
+        </message>
+        <message>
+            <location line="+76" />
+            <source>Copy Scheme</source>
+            <translation>複製方案</translation>
+        </message>
+        <message>
+            <location line="+1" />
+            <location line="+35" />
+            <source>New scheme name:</source>
+            <translation>新方案名稱：</translation>
+        </message>
+        <message>
+            <location line="-19" />
+            <source>Copy Scheme Failed</source>
+            <translation>複製方案失敗</translation>
+        </message>
+        <message>
+            <location line="+1" />
+            <location line="+31" />
+            <source>A scheme with that name already exists.</source>
+            <translation>該名稱的方案已存在。</translation>
+        </message>
+        <message>
+            <location line="-14" />
+            <source>Rename Scheme</source>
+            <translation>重新命名方案</translation>
+        </message>
+        <message>
+            <location line="+13" />
+            <source>Rename Scheme Failed</source>
+            <translation>重新命名方案失敗</translation>
+        </message>
+        <message>
+            <location line="+16" />
+            <source>Delete Scheme</source>
+            <translation>刪除方案</translation>
+        </message>
+        <message>
+            <location line="+1" />
+            <source>Delete the active scheme and its bindings?</source>
+            <translation>刪除目前方案及其綁定？</translation>
+        </message>
+        <message>
+            <location line="+38" />
+            <source>Keys</source>
+            <translation>快速鍵</translation>
+        </message>
+        <message>
+            <location line="+18" />
+            <source>Restore Keys</source>
+            <translation>還原快速鍵</translation>
+        </message>
+        <message>
+            <location line="+0" />
+            <source>Remove every user binding in the active scheme?</source>
+            <translation>刪除目前方案中的所有使用者綁定？</translation>
+        </message>
+    </context>
+    <context>
+        <name>QcwKeysTableModel</name>
+        <message>
+            <location line="-949" />
+            <source>Command</source>
+            <translation>命令</translation>
+        </message>
+        <message>
+            <location line="+0" />
+            <source>Binding</source>
+            <translation>綁定</translation>
+        </message>
+        <message>
+            <location line="+0" />
+            <source>When</source>
+            <translation>生效範圍</translation>
+        </message>
+        <message>
+            <location line="+0" />
+            <source>Category</source>
+            <translation>類別</translation>
+        </message>
+        <message>
+            <location line="+0" />
+            <source>User</source>
+            <translation>使用者</translation>
+        </message>
+        <message>
+            <location line="+52" />
+            <source>Application</source>
+            <translation>應用程式</translation>
+        </message>
+    </context>
+    <context>
+        <name>QcwNavigationContentWidget</name>
+        <message>
+            <location filename="../src/widgets/QcwNavigationContentWidget.cpp" line="+110" />
+            <source>Filter</source>
+            <translation>過濾</translation>
+        </message>
+    </context>
+    <context>
         <name>QcwNewThemeDialog</name>
         <message>
-            <location filename="../home/lei/Projects/Clients/qcw/src/theming/QcwThemeDialog.cpp" line="+262" />
+            <location filename="../src/theming/QcwThemeDialog.cpp" line="+262" />
             <source>Theme name:</source>
             <translation>主題名稱:</translation>
         </message>
@@ -1241,7 +1531,7 @@
     <context>
         <name>QcwNotificationBox</name>
         <message>
-            <location filename="../home/lei/Projects/Clients/qcw/src/notifications/QcwNotificationBox.cpp" line="+359" />
+            <location filename="../src/notifications/QcwNotificationBox.cpp" line="+359" />
             <source>Close</source>
             <translation>關閉</translation>
         </message>
@@ -1249,7 +1539,7 @@
     <context>
         <name>QcwNotificationPreferencesPage</name>
         <message>
-            <location filename="../home/lei/Projects/Clients/qcw/src/workbench/QcwNotificationPreferencesPage.cpp" line="+40" />
+            <location filename="../src/workbench/QcwNotificationPreferencesPage.cpp" line="+40" />
             <source>Bottom right</source>
             <translation>右下角</translation>
         </message>
@@ -1447,7 +1737,7 @@ Link: %2</source>
     <context>
         <name>QcwOpenPerspectiveDialog</name>
         <message>
-            <location filename="../home/lei/Projects/Clients/qcw/src/workbench/QcwWindow.cpp" line="+3421" />
+            <location filename="../src/workbench/QcwWindow.cpp" line="+3603" />
             <source>Open Perspective</source>
             <translation>開啟透視圖</translation>
         </message>
@@ -1455,7 +1745,7 @@ Link: %2</source>
     <context>
         <name>QcwPerspective</name>
         <message>
-            <location filename="../home/lei/Projects/Clients/qcw/src/workbench/QcwPerspective.cpp" line="+182" />
+            <location filename="../src/workbench/QcwPerspective.cpp" line="+182" />
             <source>Dummy</source>
             <translation>佔位</translation>
         </message>
@@ -1463,17 +1753,17 @@ Link: %2</source>
     <context>
         <name>QcwPreferencesDialog</name>
         <message>
-            <location filename="../home/lei/Projects/Clients/qcw/src/preferences/QcwPreferencesDialog.cpp" line="+37" />
+            <location filename="../src/preferences/QcwPreferencesDialog.cpp" line="+34" />
             <source>&amp;Restore Defaults</source>
             <translation>還原預設值(&amp;R)</translation>
         </message>
         <message>
-            <location line="+2" />
+            <location line="+1" />
             <source>Restore the settings on this page to their default values</source>
             <translation>將此頁面的設定還原為預設值</translation>
         </message>
         <message>
-            <location line="+2" />
+            <location line="+3" />
             <source>&amp;Export</source>
             <translation>匯出(&amp;E)</translation>
         </message>
@@ -1501,7 +1791,7 @@ Link: %2</source>
     <context>
         <name>QcwPreferencesWidget</name>
         <message>
-            <location filename="../home/lei/Projects/Clients/qcw/src/preferences/QcwPreferencesWidget.cpp" line="+174" />
+            <location filename="../src/preferences/QcwPreferencesWidget.cpp" line="+203" />
             <source>Export Settings</source>
             <translation>匯出設定</translation>
         </message>
@@ -1511,7 +1801,7 @@ Link: %2</source>
             <translation>INI 檔案 (*.ini)</translation>
         </message>
         <message>
-            <location line="+9" />
+            <location line="+11" />
             <location line="+7" />
             <source>Export Settings Failed</source>
             <translation>匯出設定失敗</translation>
@@ -1571,7 +1861,7 @@ Link: %2</source>
             <translation>無法將匯入的設定寫入目前儲存區，先前的設定保存於 %1。</translation>
         </message>
         <message>
-            <location line="+185" />
+            <location line="+123" />
             <source>Filter</source>
             <translation>篩選</translation>
         </message>
@@ -1584,7 +1874,7 @@ Link: %2</source>
     <context>
         <name>QcwSavePerspectiveDialog</name>
         <message>
-            <location filename="../home/lei/Projects/Clients/qcw/src/workbench/QcwWindow.cpp" line="+11" />
+            <location filename="../src/workbench/QcwWindow.cpp" line="+11" />
             <source>Enter or select a name to save the current perspective as.</source>
             <translation>輸入或選擇一個名稱，目前透視圖將另存為該名稱。</translation>
         </message>
@@ -1605,9 +1895,134 @@ Link: %2</source>
         </message>
     </context>
     <context>
+        <name>QcwShortcutRegistry</name>
+        <message>
+            <location filename="../src/workbench/QcwShortcutRegistry.cpp" line="+161" />
+            <source>Window</source>
+            <translation>視窗</translation>
+        </message>
+        <message>
+            <location line="+5" />
+            <source>View</source>
+            <translation>檢視</translation>
+        </message>
+        <message>
+            <location line="+98" />
+            <location line="+93" />
+            <source>Default</source>
+            <translation>預設</translation>
+        </message>
+    </context>
+    <context>
+        <name>QcwTableView</name>
+        <message>
+            <location filename="../src/widgets/QcwTableView.cpp" line="+348" />
+            <location line="+211" />
+            <source>Adjust the columns width</source>
+            <translation>調整欄寬</translation>
+        </message>
+        <message>
+            <location line="-94" />
+            <location line="+101" />
+            <source>Save the data of current view to a csv file</source>
+            <translation>將目前檢視資料儲存為 CSV 檔案</translation>
+        </message>
+        <message>
+            <location line="-97" />
+            <source>Export to CSV</source>
+            <translation>匯出為 CSV</translation>
+        </message>
+        <message>
+            <location line="+1" />
+            <source>CSV Files (*.csv);;All Files (*)</source>
+            <translation>CSV 檔案 (*.csv);;所有檔案 (*)</translation>
+        </message>
+        <message>
+            <location line="+18" />
+            <location line="+80" />
+            <source>Copy the current selection's contents to the clipboard</source>
+            <translation>將目前選取內容複製到剪貼簿</translation>
+        </message>
+        <message>
+            <location line="-10" />
+            <source>Adjust Columns Width</source>
+            <translation>調整欄寬</translation>
+        </message>
+        <message>
+            <location line="+2" />
+            <source>Configure this View...</source>
+            <translation>設定此檢視...</translation>
+        </message>
+        <message>
+            <location line="+1" />
+            <source>&amp;Go to Line...</source>
+            <translation>移到行(&amp;G)...</translation>
+        </message>
+        <message>
+            <location line="+1" />
+            <source>Filter by Column...</source>
+            <translation>按欄過濾...</translation>
+        </message>
+        <message>
+            <location line="+1" />
+            <source>Clear Filter on Column</source>
+            <translation>清除欄過濾</translation>
+        </message>
+        <message>
+            <location line="+1" />
+            <source>Clear &amp;All Filters</source>
+            <translation>清除所有過濾(&amp;A)</translation>
+        </message>
+        <message>
+            <location line="+1" />
+            <source>E&amp;xport as CSV...</source>
+            <translation>匯出為 CSV(&amp;X)...</translation>
+        </message>
+        <message>
+            <location line="+2" />
+            <source>&amp;Copy</source>
+            <translation>複製(&amp;C)</translation>
+        </message>
+        <message>
+            <location line="+2" />
+            <source>Adjust Column Width by Header</source>
+            <translation>按表頭調整欄寬</translation>
+        </message>
+        <message>
+            <location line="+1" />
+            <source>Fill Table Width</source>
+            <translation>填滿表寬</translation>
+        </message>
+        <message>
+            <location line="+1" />
+            <source>Show Line Number</source>
+            <translation>顯示行號</translation>
+        </message>
+        <message>
+            <location line="+72" />
+            <source>Filter by %1...</source>
+            <translation>按 %1 過濾...</translation>
+        </message>
+        <message>
+            <location line="+2" />
+            <source>C&amp;lear Filter on %1</source>
+            <translation>清除 %1 的過濾(&amp;L)</translation>
+        </message>
+        <message>
+            <location line="+145" />
+            <source>Cannot copy data</source>
+            <translation>無法複製資料</translation>
+        </message>
+        <message>
+            <location line="+1" />
+            <source>Copy operation cannot be used with non-aligned multiple selection.</source>
+            <translation>無法對未對齊的多選內容執行複製操作。</translation>
+        </message>
+    </context>
+    <context>
         <name>QcwThemeDialog</name>
         <message>
-            <location filename="../home/lei/Projects/Clients/qcw/src/theming/QcwThemeDialog.cpp" line="+33" />
+            <location filename="../src/theming/QcwThemeDialog.cpp" line="+33" />
             <source>Check a theme's checkbox or double-click its row to make it current.</source>
             <translation>勾選主題的核取方塊，或連按兩下其所在行，將其設為目前主題。</translation>
         </message>
@@ -1638,45 +2053,135 @@ Link: %2</source>
         </message>
     </context>
     <context>
+        <name>QcwTreeView</name>
+        <message>
+            <location filename="../src/widgets/QcwTreeView.cpp" line="+128" />
+            <location line="+81" />
+            <source>Show Filter Bar</source>
+            <translation>顯示過濾列</translation>
+        </message>
+        <message>
+            <location line="-77" />
+            <location line="+78" />
+            <source>Show or hide the filter bar (press S then F)</source>
+            <translation>顯示或隱藏過濾列（依次按 S、F）</translation>
+        </message>
+        <message>
+            <location line="-66" />
+            <location line="+70" />
+            <location line="+1" />
+            <source>Expand All</source>
+            <translation>全部展開</translation>
+        </message>
+        <message>
+            <location line="-65" />
+            <location line="+66" />
+            <source>Expand every row (press X then A, or Ctrl+Shift+E)</source>
+            <translation>展開所有列（依次按 X、A，或 Ctrl+Shift+E）</translation>
+        </message>
+        <message>
+            <location line="-63" />
+            <location line="+67" />
+            <location line="+1" />
+            <source>Collapse All</source>
+            <translation>全部摺疊</translation>
+        </message>
+        <message>
+            <location line="-62" />
+            <location line="+63" />
+            <source>Collapse every row (press C then A, or Ctrl+Shift+C)</source>
+            <translation>摺疊所有列（依次按 C、A，或 Ctrl+Shift+C）</translation>
+        </message>
+        <message>
+            <location line="-18" />
+            <source>Filter</source>
+            <translation>過濾</translation>
+        </message>
+        <message>
+            <location line="+22" />
+            <location line="+1" />
+            <source>Filter...</source>
+            <translation>過濾...</translation>
+        </message>
+    </context>
+    <context>
+        <name>QcwViewConfigureDialog</name>
+        <message>
+            <location filename="../src/widgets/QcwViewConfigureDialog.cpp" line="+69" />
+            <source>Configure the view '%1'</source>
+            <translation>設定檢視「%1」</translation>
+        </message>
+        <message>
+            <location line="+6" />
+            <source>To show/hide or rearrange the columns.</source>
+            <translation>用於顯示/隱藏或重新排列欄。</translation>
+        </message>
+        <message>
+            <location line="+27" />
+            <source>Move &amp;Up</source>
+            <translation>上移(&amp;U)</translation>
+        </message>
+        <message>
+            <location line="+3" />
+            <source>Move &amp;Down</source>
+            <translation>下移(&amp;D)</translation>
+        </message>
+        <message>
+            <location line="+5" />
+            <source>&amp;Check All</source>
+            <translation>全選(&amp;C)</translation>
+        </message>
+        <message>
+            <location line="+3" />
+            <source>&amp;Uncheck All</source>
+            <translation>全部取消選取(&amp;U)</translation>
+        </message>
+        <message>
+            <location line="+16" />
+            <source>Configure View</source>
+            <translation>設定檢視</translation>
+        </message>
+    </context>
+    <context>
         <name>QcwWindow</name>
         <message>
-            <location filename="../home/lei/Projects/Clients/qcw/src/workbench/QcwWindow.cpp" line="-1746" />
-            <location line="+223" />
+            <location filename="../src/workbench/QcwWindow.cpp" line="-1803" />
+            <location line="+238" />
             <source>&amp;File</source>
             <translation>檔案(&amp;F)</translation>
         </message>
         <message>
-            <location line="-220" />
-            <location line="+221" />
+            <location line="-235" />
+            <location line="+236" />
             <source>&amp;Edit</source>
             <translation>編輯(&amp;E)</translation>
         </message>
         <message>
-            <location line="-218" />
-            <location line="+219" />
+            <location line="-233" />
+            <location line="+234" />
             <source>&amp;Window</source>
             <translation>視窗(&amp;W)</translation>
         </message>
         <message>
-            <location line="-216" />
-            <location line="+217" />
+            <location line="-231" />
+            <location line="+232" />
             <source>Appearance</source>
             <translation>外觀</translation>
         </message>
         <message>
-            <location line="-214" />
-            <location line="+215" />
+            <location line="-229" />
+            <location line="+230" />
             <source>New View</source>
             <translation>新增檢視</translation>
         </message>
         <message>
-            <location line="-212" />
-            <location line="+213" />
+            <location line="-227" />
+            <location line="+228" />
             <source>Perspective</source>
             <translation>透視圖</translation>
         </message>
         <message>
-            <location line="+421" />
+            <location line="+462" />
             <source>(No view creators available)</source>
             <translation>（沒有可用的檢視建立器）</translation>
         </message>
@@ -1716,13 +2221,13 @@ Link: %2</source>
             <translation>儲存透視圖「%1」失敗。請確認設定目錄可寫入。</translation>
         </message>
         <message>
-            <location line="-833" />
-            <location line="+211" />
+            <location line="-889" />
+            <location line="+226" />
             <source>&amp;Help</source>
             <translation>說明(&amp;H)</translation>
         </message>
         <message>
-            <location line="+749" />
+            <location line="+790" />
             <location line="+112" />
             <source>Open Perspective Failed</source>
             <translation>開啟透視圖失敗</translation>
@@ -1738,7 +2243,7 @@ Link: %2</source>
             <translation>無法從檔案還原透視圖「%1」</translation>
         </message>
         <message>
-            <location line="+664" />
+            <location line="+665" />
             <source>The name must not be empty.</source>
             <translation>名稱不能為空。</translation>
         </message>
@@ -1756,7 +2261,7 @@ Link: %2</source>
     <context>
         <name>QcwWindowStyler</name>
         <message>
-            <location filename="../home/lei/Projects/Clients/qcw/src/workbench/QcwWindowStyler.cpp" line="+284" />
+            <location filename="../src/workbench/QcwWindowStyler.cpp" line="+289" />
             <source>Window style unavailable</source>
             <translation>視窗樣式無法使用</translation>
         </message>
@@ -1774,7 +2279,7 @@ Link: %2</source>
     <context>
         <name>TextEditor</name>
         <message>
-            <location filename="../home/lei/Projects/Clients/qcw/examples/workbench_demo/plugins/texteditor/TextEditor.cpp" line="+367" />
+            <location filename="../examples/workbench_demo/plugins/texteditor/TextEditor.cpp" line="+367" />
             <source>Open File</source>
             <translation>開啟檔案</translation>
         </message>
@@ -1856,7 +2361,7 @@ Do you want to save your changes?</source>
     <context>
         <name>TextEditorAppearancePreferencesPage</name>
         <message>
-            <location filename="../home/lei/Projects/Clients/qcw/examples/workbench_demo/plugins/texteditor/TextEditorAppearancePreferencesPage.cpp" line="+45" />
+            <location filename="../examples/workbench_demo/plugins/texteditor/TextEditorAppearancePreferencesPage.cpp" line="+42" />
             <source>Show line numbers</source>
             <translation>顯示行號</translation>
         </message>
@@ -1871,7 +2376,7 @@ Do you want to save your changes?</source>
             <translation>文字編輯器</translation>
         </message>
         <message>
-            <location line="+8" />
+            <location line="+9" />
             <source>Font</source>
             <translation>字型</translation>
         </message>
@@ -1884,7 +2389,7 @@ Do you want to save your changes?</source>
     <context>
         <name>TextEditorCreator</name>
         <message>
-            <location filename="../home/lei/Projects/Clients/qcw/examples/workbench_demo/plugins/texteditor/PluginInfo.h" line="+6" />
+            <location filename="../examples/workbench_demo/plugins/texteditor/PluginInfo.h" line="+6" />
             <source>A simple plain-text editor</source>
             <translation>簡單的純文字編輯器</translation>
         </message>
@@ -1894,7 +2399,7 @@ Do you want to save your changes?</source>
             <translation>顯示行號，在狀態列顯示光标位置，並提供外觀偏好設定頁面。</translation>
         </message>
         <message>
-            <location filename="../home/lei/Projects/Clients/qcw/examples/workbench_demo/plugins/texteditor/TextEditorCreator.cpp" line="+20" />
+            <location filename="../examples/workbench_demo/plugins/texteditor/TextEditorCreator.cpp" line="+20" />
             <source>Untitled</source>
             <translation>未命名</translation>
         </message>
@@ -1927,7 +2432,7 @@ Do you want to save your changes?</source>
     <context>
         <name>demo::FontPreferenceRow</name>
         <message>
-            <location filename="../home/lei/Projects/Clients/qcw/examples/workbench_demo/common/DemoFontPreferenceRow.cpp" line="+70" />
+            <location filename="../examples/workbench_demo/common/DemoFontPreferenceRow.cpp" line="+70" />
             <source>Select &amp;Font...</source>
             <translation>選擇字型(&amp;F)...</translation>
         </message>
