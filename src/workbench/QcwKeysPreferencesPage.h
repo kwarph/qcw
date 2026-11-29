@@ -5,9 +5,47 @@
 
 #include "QcwPreferencesPage.h"
 
+#include <QSet>
+
 QT_BEGIN_NAMESPACE
 
 class QcwKeysPreferencesPagePrivate;
+
+/**
+ * @struct QcwKeysFilter
+ * @brief The advanced filter applied on top of the Keys page's quick filter.
+ *
+ * @details Empty text and empty sets mean "no restriction". A selected context also matches its
+ * registered descendants, so checking a parent context includes the view types below it. The
+ * quick filter and this filter combine with AND. The page keeps the state for its lifetime; it
+ * is not persisted in QcwSettings.
+ */
+struct QCW_EXPORT QcwKeysFilter
+{
+    /// Case-insensitive substring of the command label or id.
+    QString commandText;
+
+    /// Case-insensitive substring of a binding's native text.
+    QString bindingText;
+
+    /// Context ids; a selected context includes its descendants.
+    QSet<QString> contextIds;
+
+    /// Category names; empty means every category.
+    QSet<QString> categories;
+
+    /// Include rows without a sequence (the unbound placeholders).
+    bool includeUnbound { true };
+
+    /// Show only rows that participate in a conflict.
+    bool onlyConflicts { false };
+
+    /// Show only rows that the active scheme overrides.
+    bool onlyUserModified { false };
+
+    /// True when no restriction is set.
+    bool isEmpty() const;
+};
 
 /**
  * @class QcwKeysPreferencesPage
@@ -43,6 +81,20 @@ public:
     bool matchesFilter(const QString& filterText) const override;
     void restoreDefaults() override;
     void loadSettings() override;
+
+    /// The advanced filter currently applied to the table.
+    QcwKeysFilter filter() const;
+
+    /// Applies @p filter to the table; an empty filter shows every row.
+    void setFilter(const QcwKeysFilter& filter);
+
+    /**
+     * @brief Writes every row of the active scheme to @p filename as CSV.
+     * @return False when the file cannot be opened.
+     * @details The export is a report, not a backup: it writes a UTF-8 BOM, a header, and one
+     *          quoted row per visible binding row, independent of the quick/advanced filter.
+     */
+    bool exportToCsv(const QString& filename) const;
 
 protected:
     void changeEvent(QEvent* event) override;

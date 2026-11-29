@@ -9,6 +9,7 @@
 #include "QcwWindow.h"
 #include "QcwWindowStyler.h"
 #include "QcwSettings.h"
+#include "QcwKeyAssist.h"
 #include "QcwShortcutRegistry.h"
 #include "QcwSavedPerspectives.h"
 #include "QcwPluginLoader.h"
@@ -285,6 +286,7 @@ bool QcwWorkbench::initialize(const QString& appName,
     // create their command actions. reload() is explicit; a standalone QcwWindow does not read
     // the developer's real settings by accident.
     shortcutRegistry->reload();
+    keyAssist->reload();
 
     auto appDir = QApplication::applicationDirPath();
     QApplication::addLibraryPath(appDir);

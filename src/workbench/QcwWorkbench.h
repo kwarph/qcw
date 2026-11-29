@@ -94,7 +94,7 @@ public:
      * settings provider (unless the application installed one first), creates the directories,
      * prunes old log files, installs QcwLogger, initializes the theme manager, applies the
      * stored appearance settings (UI language, font and followed system theme), reloads the
-     * shortcut registry, adds the
+     * shortcut registry and key-assist settings, adds the
      * executable directory to the library path, loads plugins, enables shortcut mnemonics in
      * context menus, registers the standard global command handlers and connects the aboutToQuit
      * handler that performs the shutdown.

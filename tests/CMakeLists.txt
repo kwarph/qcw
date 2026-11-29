@@ -117,6 +117,9 @@ qt_add_executable(window_shortcut_test
 qt_add_executable(keys_preferences_page_test
     keys_preferences_page_test.cpp
 )
+qt_add_executable(key_assist_test
+    key_assist_test.cpp
+)
 
 
 
@@ -216,6 +219,7 @@ foreach(target IN ITEMS
     shortcut_registry_test
     window_shortcut_test
     keys_preferences_page_test
+    key_assist_test
     contribution_sorter_test
     contribution_registry_test
     handler_resolution_test

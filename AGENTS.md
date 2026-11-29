@@ -2,12 +2,13 @@
 
 ## Singletons
 
-Twelve classes are process-wide singletons, all built the same way:
+Thirteen classes are process-wide singletons, all built the same way:
 
 | Class | Accessor macro |
 |---|---|
 | `QcwActionSetRegistry` | `actionSetRegistry` |
 | `QcwCommandRegistry` | `commandRegistry` |
+| `QcwKeyAssist` | `keyAssist` |
 | `QcwContributionRegistry` | `contributionRegistry` |
 | `QcwNotificationManager` | `notificationManager` |
 | `QcwPluginManager` | `pluginManager` |
@@ -56,11 +57,11 @@ How to read and treat them:
 - The lowerCamelCase macro next to `instance()` is the project's way of calling it, not an
   oversight. Keep using it; do not propose replacing it with `instance()` or with a
   dependency-injection refactor.
-- Nine of the twelve declare no constructor at all and use the implicit default one, so
+- Nine of the thirteen declare no constructor at all and use the implicit default one, so
   the global is never parented and nobody can build a second instance by accident.
-  `QcwNotificationManager`, `QcwWindowStyler` and `QcwShortcutRegistry` declare constructors
-  for their own setup (the first two also declare destructors), but `instance()` is still the
-  only intended way to get them.
+  `QcwNotificationManager`, `QcwWindowStyler`, `QcwShortcutRegistry` and `QcwKeyAssist` declare
+  constructors for their own setup; the first two and `QcwKeyAssist` also declare destructors,
+  but `instance()` is still the only intended way to get them.
   The plain-data registries among them — `QcwActionSetRegistry`, `QcwServiceRegistry` and
   `QcwTopicRegistry` — are not even `QObject`s: they are id-to-metadata,
   interface-to-service and id-to-topic-metadata maps, and their globals must not be
@@ -181,7 +182,7 @@ publisher and its subscribers, documented next to the interface, not by the fram
 `QcwShortcutRegistry` is the user layer on top of the command catalog. `QcwCommandInfo::defaultShortcut`
 is the declaration's default and is interpreted as a binding in the `window` context; the registry
 stores named schemes, user overrides and explicit unbinds under `general/keys` and resolves the
-sequences a window applies for its active `window → view → view:<type>` chain. It never changes a
+sequences a window applies for its active `window` + `view`/`view:<type>` + `actionSet:<id>` chain. It never changes a
 handler: whether a command can run is still the handler's answer.
 
 - A deeper active context wins over the same sequence in an ancestor; a same-depth conflict
@@ -199,7 +200,9 @@ handler: whether a command can run is still the handler's answer.
   the widget action. The widget does not include the shortcut registry.
 - The Keys page is `QcwKeysPreferencesPage`, group `general/keys`, and uses `QcwTableView` for its
   table. It is process-wide and ignores a project-scoped preferences provider, like the
-  Appearance page.
+  Appearance page. Its advanced filter is session state; the CSV export is a report only.
+- `QcwKeyAssist` owns the small overlay and installs an application event filter to remember the
+  last input source. It is not a registry: do not add it to the "Copies" ownership model.
 
 ## Settings access
 

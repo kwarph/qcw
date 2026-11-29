@@ -7,6 +7,7 @@
 #include "QcwCommandRegistry.h"
 #include "QcwSettings.h"
 #include "QcwShortcutRegistry.h"
+#include "QcwPerspective.h"
 #include "QcwTabFolder.h"
 #include "QcwView.h"
 #include "QcwWindow.h"
@@ -88,8 +89,12 @@ int main(int argc, char* argv[])
     viewOnlyInfo.label = QStringLiteral("View Only");
     commandRegistry->registerCommand(viewOnlyInfo);
 
-    shortcutRegistry->registerContext(
-        { QStringLiteral("view:demo.ProjectView"), QStringLiteral("Project View"), QStringLiteral("view") });
+    check(shortcutRegistry->registerContext(
+              { QStringLiteral("view:demo.ProjectView"), QStringLiteral("Project View"), QStringLiteral("view") }),
+          "the view context registers");
+    check(shortcutRegistry->registerContext(
+              { QStringLiteral("actionSet:debug"), QStringLiteral("Debug"), QStringLiteral("window") }),
+          "the action-set context registers");
     shortcutRegistry->reload();
 
     TestWindow window;
@@ -157,6 +162,26 @@ int main(int argc, char* argv[])
     check(window.currentView() == nullptr, "removing the only view leaves no current view");
     check(viewOnlyAction && viewOnlyAction->shortcut().isEmpty(),
           "the view-scoped shortcut is withdrawn with the view");
+
+    // Action-set contexts activate with the current perspective's visible set list.
+    check(shortcutRegistry->setBindings(viewOnlyId, QStringLiteral("actionSet:debug"), { key("F3") }),
+          "an action-set binding can be set");
+    auto* perspective = window.currentPerspective();
+    check(perspective != nullptr, "the window has a current perspective");
+    if (perspective)
+    {
+        perspective->setVisibleActionSetIds({ QStringLiteral("debug") });
+        settle();
+        check(viewOnlyAction && viewOnlyAction->shortcut() == key("F3"),
+              "the action-set binding becomes active with the set");
+        check(viewOnlyAction && window.actions().contains(viewOnlyAction),
+              "the action-set action is in the window action list");
+
+        perspective->setVisibleActionSetIds({});
+        settle();
+        check(viewOnlyAction && viewOnlyAction->shortcut().isEmpty(),
+              "the action-set binding is withdrawn with the set");
+    }
 
     shortcutRegistry->resetAll();
     commandRegistry->unregisterCommand(commandId);

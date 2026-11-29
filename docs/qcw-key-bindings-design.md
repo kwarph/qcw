@@ -1,12 +1,12 @@
 # QCW Key Bindings, Schemes and Contexts Design
 
-- Status: Phase 1 implemented 2026-11-29 — Phase 2 pending
+- Status: Phase 1 implemented 2026-11-29; Phase 2 implemented 2026-11-29
 - Scope: `workbench` module — `QcwShortcutRegistry`, `QcwKeysPreferencesPage`, `QcwWindow`,
   `QcwCommandPalette`, `QcwWorkbench`, plus the public command metadata docs
 - Goal: make command shortcuts user-configurable without changing what a command is, which
   handler answers it, or how `QcwWindow` resolves handlers
 - Reference: Eclipse IDE's **General > Keys** page and its command/binding/scheme/context model
-- Phases: Phase 1 (core model and Keys page) and Phase 2 (advanced filters, export and key assist)
+- Phases: Phase 1 (core model and Keys page) and Phase 2 (filters, export, key assist, action sets, plugin schemes)
   are listed in §9
 
 ---
@@ -70,9 +70,9 @@ Eclipse's Keys page separates the concepts into three axes — **scheme**, **con
   `QcwCommandHandler`'s answer, and which handler answers remains
   `QcwWindow::resolveHandler()`'s scope order. This preserves the non-goal already recorded in
   [`qcw-command-menu-design.md`](qcw-command-menu-design.md).
-- **No multi-axis contexts in Phase 1.** `actionSet:*` (Debug mode, for example) would be active
+- **Multi-axis contexts are Phase 2.** `actionSet:*` (Debug mode, for example) is active
   in several branches at once. Phase 1 uses a single chain (`window → view → view:<type>`) so the
-  conflict rules stay simple. Multi-axis contexts are a Phase 2 extension.
+  together with the view chain; the same-depth conflict rule covers the second axis.
 - **No bindings for arbitrary view-owned `QAction`s.** A command is the unit. A view that wants a
   configurable key exposes the operation as a command and lets its handler answer it; the demo's
   context-menu actions are not part of this design. This includes QCW's own `QcwTableView` and
@@ -85,8 +85,8 @@ Eclipse's Keys page separates the concepts into three axes — **scheme**, **con
 - **No Apply/Cancel.** `QcwPreferencesPage` pages apply as the user edits
   ([QcwPreferencesPage.h](../src/preferences/QcwPreferencesPage.h)). The Keys page follows that
   contract. Only *Restore Defaults* asks for confirmation, because it is destructive.
-- **No key assist in Phase 1.** "Show key binding when a command is invoked" needs a reliable
-  trigger-source signal (keyboard vs mouse) and an overlay; it is deferred to Phase 2.
+- **Key assist is Phase 2.** "Show key binding when a command is invoked" uses an application
+  event filter to record the last input source and a small non-activating overlay.
 - **No CSV import.** Eclipse's export is report-only; the framework's Preferences export/import
   already covers full settings backup.
 
@@ -151,7 +151,8 @@ Context ids are **opaque tokens**, not command-style path ids:
 - `window`
 - `view`
 - `view:<viewType>` — `QcwShortcutRegistry::viewContextId()` produces this form.
-- `actionSet:<id>` is reserved for Phase 2 and is not activated in Phase 1.
+- `actionSet:<id>` is active while the current perspective lists that action set; it is a
+  second axis next to `view:<type>`.
 
 The parent link is explicit in `QcwShortcutContext::parentId`; it is never parsed out of the id.
 This keeps the command id convention ("a dot qualifies, a slash walks a hierarchy") untouched:
@@ -178,8 +179,9 @@ language change by their owner, exactly like command labels.
 - `Copy Scheme...` copies the active scheme's override map into a new scheme. It does not copy the
   command catalog, so later plugin defaults still flow into the copy.
 - Switching the active scheme changes every window immediately.
-- Phase 1 does not implement scheme inheritance (`parentId`). User schemes are independent
-  deltas. Plugin-declared schemes and inheritance are a Phase 2 item.
+- A scheme may name a `parentId`; the effective value walks that chain and stops at the first
+  scheme with an entry for the cell. Plugin-declared schemes are read-only and are copied into a
+  user scheme before editing.
 
 ### 3.5 Bindings, tombstones and defaults
 
@@ -266,6 +268,7 @@ struct QCW_EXPORT QcwKeyScheme
 {
     QString id;        // "default" or a generated user id
     QString name;      // display name; "Default" is supplied by the page, not stored
+    QString parentId;  // optional inheritance parent; empty for an independent scheme
 };
 
 struct QCW_EXPORT QcwKeyBinding
@@ -308,6 +311,7 @@ public:
     int contextDepth(const QString& contextId) const;
     bool isContextAncestor(const QString& ancestor, const QString& descendant) const;
     static QString viewContextId(const QString& viewType);  // "view:" + viewType
+    static QString actionSetContextId(const QString& actionSetId);  // "actionSet:" + id
 
     // --- schemes -----------------------------------------------------------------
     QList<QcwKeyScheme> schemes() const;          // Default first, then by name
@@ -315,7 +319,11 @@ public:
     bool setActiveScheme(const QString& schemeId);
     QString copyScheme(const QString& sourceId, const QString& name);  // new id, empty on failure
     bool renameScheme(const QString& schemeId, const QString& name);
-    bool removeScheme(const QString& schemeId);   // refuses "default"
+    bool removeScheme(const QString& schemeId);   // refuses "default" and plugin schemes
+    bool registerScheme(const QcwKeyScheme& scheme,
+                        const QList<QcwKeyBinding>& bindings = {});  // plugin, read-only
+    bool unregisterScheme(const QString& schemeId);
+    bool isPluginScheme(const QString& schemeId) const;
 
     // --- bindings (active scheme) ------------------------------------------------
     QList<QcwKeyBinding> bindings(const QString& commandId) const;
@@ -387,7 +395,9 @@ registry does not guess which contexts are active.
 of, or a descendant of the given binding's context and whose sequence equals the given sequence.
 The same command is excluded. This is what fills the Conflicts table and the `C` flag.
 
-`reload()` replaces the in-memory scheme/binding snapshot from `QcwSettings` and emits
+`registerScheme()` validates the id and parent, groups the optional bindings by cell and replaces
+a previous plugin declaration with the same id. Plugin schemes are not persisted. `reload()`
+re-reads the persisted user schemes, re-adds the plugin schemes and emits
 `schemesChanged()` followed by `shortcutsChanged()`, so every consumer re-reads the store. It is
 **not** called lazily by getters. The explicit call sites are:
 
@@ -440,6 +450,7 @@ Edit%2Fcopy@window=[]
 
 [general/keys/schemes/my-keys]
 name=My Keys
+parent=default
 
 [general/keys/schemes/my-keys/bindings]
 Edit%2Frename@view%3Ademo.ProjectView=["F2","Shift+F2"]
@@ -448,6 +459,8 @@ Edit%2Frename@view%3Ademo.ProjectView=["F2","Shift+F2"]
 - `scheme` is the active scheme id; absent means `default`.
 - `schemes/<id>/name` is a user scheme's display name. The built-in `default` scheme has no name
   record; its label is translated by the page.
+- `schemes/<id>/parent` is optional; it names the scheme whose entries fill in cells this scheme
+  does not override. Plugin schemes are in-memory and never write this group.
 - `schemes/<id>/bindings` holds one key per `(command, context)` cell.
 - A missing binding key means "follow the declaration".
 - `[]` is a tombstone.
@@ -489,8 +502,13 @@ implementation uses `QJsonDocument` from Qt Core; no new dependency.
   `scheme-<n>` is used.
 - The display name is stored separately, so renaming a scheme only rewrites `name`, not the
   binding keys.
-- `copyScheme()` copies the source scheme's binding map into a new group. It does not copy the
-  active-scheme key; the caller decides whether to switch.
+- `copyScheme()` creates a user scheme whose `parentId` is the source scheme and copies the
+  source's own binding map into the new group. The copy therefore starts with the same effective
+  bindings and Reset Command falls back to the source. It does not copy the active-scheme key; the
+  caller decides whether to switch.
+- Plugin schemes are declared with `registerScheme()` and are read-only; `removeScheme()` refuses
+  them and `unregisterScheme()` removes only a plugin scheme. `reload()` replaces the persisted
+  user schemes but keeps the plugin maps.
 
 ### 5.5 Corruption and forward compatibility
 
@@ -671,7 +689,7 @@ Conflicts:
 └───────────────────────────────┘
 ```
 
-`Filters...` and `Export CSV...` are disabled/hidden until Phase 2; everything else is Phase 1.
+`Filters...` opens the advanced filter dialog; `Export CSV...` writes the active scheme's report.
 
 ### 7.3 Table model
 
@@ -726,8 +744,8 @@ Edits apply immediately. There is no Apply button.
 | **Unbind Command** | Removes the selected sequence. If the cell's effective list becomes empty and the cell has a default, stores a tombstone; the row remains as `—` with `U`. |
 | **Restore Command** | Removes every user entry for the selected command in the active scheme, restoring its declared defaults. |
 | **Restore Defaults** | In the preferences dialog's action row; the page's `restoreDefaults()` clears every user entry of the active scheme after a confirmation. This is the destructive "remove all user changes" action. |
-| **Filters...** | Phase 2; opens the advanced filter dialog. |
-| **Export CSV...** | Phase 2; writes a report of the active scheme. |
+| **Filters...** | Opens the advanced filter dialog. |
+| **Export CSV...** | Writes a report of the active scheme. |
 
 `Restore Defaults` must ask for confirmation because it affects every window and cannot be undone
 from the page.
@@ -745,7 +763,7 @@ from the page.
 - The page shows the active scheme name in the detail area's title or header so a screenshot always
   says which scheme is being edited.
 
-### 7.7 Filters and export (Phase 2)
+### 7.7 Filters and export
 
 The advanced filter dialog:
 
@@ -761,8 +779,8 @@ The advanced filter dialog:
 The quick filter and the advanced filter combine with AND. The filter state is kept in the page
 instance for the session; it is not persisted in `QcwSettings`.
 
-`Export CSV...` writes the active scheme's effective rows (or the filtered rows; Phase 2 decides,
-but the default is all rows of the active scheme) with UTF-8 BOM and quoted fields:
+`Export CSV...` writes every effective row of the active scheme (the report is independent of the
+quick/advanced filter) with UTF-8 BOM and quoted fields:
 
 `Command`, `Command ID`, `Binding`, `When`, `Category`, `Scheme`, `User`, `Conflict`.
 
@@ -797,7 +815,7 @@ Without registration the `view:demo.ProjectView` context still activates for tha
 does not appear in the `When` combo. The demo registers `demo.ProjectView` and `demo.TextEditor`
 in its startup path so the feature is visible.
 
-### 7.10 Key assist (Phase 2)
+### 7.10 Key assist
 
 Eclipse's "Show key binding when command is invoked" shows a small overlay with the command name,
 description and binding when a command runs from the keyboard or the mouse. It is not part of
@@ -808,10 +826,10 @@ Phase 1 because:
   source and a small overlay window;
 - it is a learning aid, not part of the binding model.
 
-Phase 2 may implement it with a frameless overlay near the bottom-right of the active window,
-settings under `general/keys/keyAssist/keyboard` and `.../mouse` (both default off), and an event
-filter on `qApp` that records the last `KeyPress`/`MouseButtonPress` before `executeCommand()`
-runs. Until then the page does not show the checkboxes, so there is no dead UI.
+It is implemented with a frameless overlay near the bottom-right of the active window, settings
+under `general/keys/keyAssist/keyboard` and `.../mouse` (both default off), and an event filter on
+`qApp` that records the last `KeyPress`/`MouseButtonPress` before `executeCommand()` runs. The Keys
+page owns the two checkboxes; `QcwKeyAssist` owns the overlay.
 
 ---
 
@@ -819,19 +837,20 @@ runs. Until then the page does not show the checkboxes, so there is no dead UI.
 
 - `QcwCommandInfo` is unchanged; `defaultShortcut` keeps its type and meaning.
 - `QcwCommandRegistry` is unchanged.
-- No existing `QCW_EXPORT` class changes layout or signature. The new classes, structs and header
-  are additions, so compiled plugins keep working without a rebuild.
+- Phase 1 added only new classes and structs. Phase 2 adds `parentId` to `QcwKeyScheme`, so code
+  built against the old struct layout must be rebuilt; the plugin interfaces themselves are
+  unchanged.
 - With no user data, resolution returns exactly the declared defaults and behaviour is identical
   to today.
 - `QcwWorkbench::initialize()` gains a `shortcutRegistry->reload()` call; this does not change the
   public contract.
 - `QcwWorkbench::registerPreferencesPages()` gains the Keys page; an override that wants the
   built-in pages still calls the base implementation, as documented there.
-- Phase 1 is a **minor** release (2.5.0 by the current 2.4.0 baseline in the current plan).
-  Phase 2 is another minor release if it adds public API; the exact version follows the release
-  schedule, so another feature may take the intervening minor.
-- The public headers to install are `QcwShortcutRegistry.h` and `QcwKeysPreferencesPage.h`,
-  added to the `headers_workbench` file set in `src/CMakeLists.txt`.
+- Phase 1 shipped as the **minor** release 2.5.0. Phase 2 ships as 2.6.0: it adds public API
+  (action-set context ids, plugin scheme registration and inheritance, and `QcwKeyAssist`) and
+  changes the layout of `QcwKeyScheme` by adding `parentId`, so dependent code must be rebuilt.
+- The public headers to install are `QcwShortcutRegistry.h`, `QcwKeysPreferencesPage.h` and
+  `QcwKeyAssist.h`, added to the `headers_workbench` file set in `src/CMakeLists.txt`.
 
 ---
 
@@ -849,7 +868,12 @@ runs. Until then the page does not show the checkboxes, so there is no dead UI.
 | `shortcut_registry_test`, `window_shortcut_test`, `keys_preferences_page_test` | Done; all pass |
 | Translations for the new strings | Done |
 | Demo view contexts (`demo.ProjectView` / `demo.TextEditor`) | Done |
-| Phase 2 (filters, CSV, key assist, action-set contexts, plugin schemes) | Pending |
+| Advanced Filters dialog and session filter state | Done |
+| CSV export report | Done |
+| Key assist overlay, settings and Keys-page switches | Done |
+| Action-set (`actionSet:<id>`) contexts and cross-axis conflicts | Done |
+| Plugin schemes and scheme inheritance (`parentId`) | Done |
+| `key_assist_test` and Phase 2 assertions in the existing tests | Done |
 
 Implementation notes:
 
@@ -859,7 +883,8 @@ Implementation notes:
   `commandsUsing()` and `isContextAncestor()`; they are the diagnostics the page and the
   conflict tests use.
 - The stored scheme/context/binding format is exactly §5: `general/keys/scheme`,
-  `general/keys/schemes/<id>/name` and `.../bindings/<encoded command>@<encoded context>` with a
+  `general/keys/schemes/<id>/name`, optional `.../parent`, and
+  `.../bindings/<encoded command>@<encoded context>` with a
   JSON array value.
 - A view type still activates its `view:<type>` context when an application has not registered
   a label; registration is needed only for the `When` combo and a friendly name.
@@ -894,9 +919,9 @@ Acceptance criteria:
 - The full test suite passes, including the existing command, palette and window tests under
   `QCW_TEST_AUTOCLOSE`.
 
-Phase 1 is complete and ships in QCW 2.5.0.
+Phase 1 shipped in QCW 2.5.0; Phase 2 ships in QCW 2.6.0.
 
-### 9.2 Phase 2 — management and learning features (a later minor release)
+### 9.2 Phase 2 — management and learning features (shipped in 2.6.0)
 
 1. Advanced `Filters...` dialog and the filter state.
 2. `Export CSV...`.
@@ -935,6 +960,10 @@ additive.
   survives unregister/re-register.
 - `setBindings()` rejects an empty or syntactically invalid command id, an unknown context and a
   same-context hard conflict; it accepts a valid command id that is not catalogued yet.
+- Action-set contexts have the implicit `window` parent and depth one; `conflictsFor()` reports
+  view ↔ action-set and action-set ↔ action-set rows as comparable.
+- A plugin scheme can be registered with bindings, is read-only, survives `reload()`, and a copied
+  child scheme falls back to it after Reset Command.
 
 ### 10.2 `window_shortcut_test`
 
@@ -948,6 +977,7 @@ additive.
 - Language re-registration does not lose user bindings.
 - A command registered after the window opens gets its binding.
 - The palette shows all active sequences and searches on them.
+- A binding in `actionSet:<id>` is installed only while the current perspective lists the set.
 
 ### 10.3 `keys_preferences_page_test` (headless)
 
@@ -957,8 +987,21 @@ additive.
 - Copy Command adds a row; Unbind writes a tombstone; Restore Command clears the command.
 - Scheme combo switching and copy/rename/delete update the model.
 - Restore Defaults asks for confirmation (or is covered by calling `restoreDefaults()` directly).
+- The advanced Filters dialog writes the page filter; the proxy narrows on command, context,
+  category, conflicts and user-modified rows.
+- CSV export writes the BOM, header and quoted rows.
+- The key-assist checkboxes persist the two settings.
+- The When combo lists a registered action-set context.
 
-### 10.4 Regression
+### 10.4 `key_assist_test`
+
+- Both switches default off and are read back by `reload()`.
+- A keyboard event followed by `showFor()` shows the overlay with the label and sequence.
+- A mouse event respects the mouse switch; disabling it suppresses the overlay.
+- `QcwWindow::executeCommand()` shows the overlay for a keyboard-invoked command.
+- `hide()` clears visibility.
+
+### 10.5 Regression
 
 The existing `command_action_test`, `command_palette_test`, `window_command_menu_test`,
 `builtin_commands_test` and `language_change_test` must pass unchanged. They are the proof that
@@ -1000,12 +1043,13 @@ never leak in.
    With the current catalog (dozens of commands) this is negligible; a catalog with thousands of
    plugin commands would need a per-context index. Phase 1 accepts the simple pass and leaves the
    index as a later optimisation.
-5. **Translations.** New page strings and context labels need catalog entries; a missing
-   translation falls back to English, as elsewhere.
-6. **Action-set/multi-axis contexts.** Deferred; the Phase 1 context model is a chain by design.
-   Adding `actionSet:*` later requires a conflict model for contexts that are active in different
-   branches, not just ancestor/descendant.
-7. **Key assist trigger source.** Deferred; see §7.10.
+5. **Translations.** New page strings and context labels have catalog entries; a missing
+   translation still falls back to English, as elsewhere.
+6. **Action-set/multi-axis contexts.** `actionSet:*` is active together with the view chain;
+   `conflictsFor()` treats the action-set axis as comparable even when neither context is an
+   ancestor. Two action sets visible at once are a same-depth conflict.
+7. **Key assist trigger source.** `QcwKeyAssist` records the last key/mouse press; a programmatic
+   command execution shows nothing.
 8. **CSV import.** Not planned; the Preferences export/import is the supported backup path.
 
 ---

@@ -178,6 +178,75 @@ int main(int argc, char* argv[])
     check(shortcutRegistry->activeScheme() == QStringLiteral("default"),
           "removing the active scheme falls back to default");
 
+    // Action-set contexts are a second axis next to view types.
+    check(shortcutRegistry->registerContext(
+              { QStringLiteral("actionSet:debug"), QStringLiteral("Debug"), QStringLiteral("window") }),
+          "an action-set context can be registered");
+    check(shortcutRegistry->contextParent(QStringLiteral("actionSet:debug")) == QStringLiteral("window"),
+          "an action-set context is a child of window");
+    check(shortcutRegistry->contextDepth(QStringLiteral("actionSet:debug")) == 1,
+          "an action-set context has depth one");
+    check(
+        shortcutRegistry->setBindings(QStringLiteral("Test/Rename"), QStringLiteral("actionSet:debug"), { key("F4") }),
+        "a binding can live in an action-set context");
+    resolved = shortcutRegistry->resolvedShortcuts({ QStringLiteral("window"), QStringLiteral("actionSet:debug") });
+    check(resolved.value(QStringLiteral("Test/Rename")) == QList<QKeySequence> { key("F4") },
+          "the action-set binding is active while the set is visible");
+    check(shortcutRegistry->setBindings(QStringLiteral("Test/Save"), QStringLiteral("view:demo.ProjectView"),
+                                        { key("F4") }),
+          "a view binding can share a sequence with an action-set binding");
+    const auto crossAxisConflicts = shortcutRegistry->conflictsFor(
+        { QStringLiteral("Test/Rename"), QStringLiteral("actionSet:debug"), key("F4"), false });
+    check(std::any_of(crossAxisConflicts.cbegin(), crossAxisConflicts.cend(),
+                      [](const QcwKeyBinding& row)
+    {
+        return row.commandId == QStringLiteral("Test/Save") && row.contextId == QStringLiteral("view:demo.ProjectView");
+    }),
+          "conflictsFor sees the other axis");
+    check(shortcutRegistry->resetBinding(QStringLiteral("Test/Save"), QStringLiteral("view:demo.ProjectView")),
+          "the cross-axis view binding can be removed");
+
+    // Plugin-declared schemes are read-only, survive reload, and can be used as a parent for a
+    // user scheme; the copy's Reset Command falls back to the plugin's binding.
+    QcwKeyScheme pluginScheme { QStringLiteral("plugin-emacs"), QStringLiteral("Plugin Emacs"),
+                                QStringLiteral("default") };
+    check(shortcutRegistry->registerScheme(
+              pluginScheme,
+              { QcwKeyBinding { QStringLiteral("Test/Rename"), QStringLiteral("window"), key("F6"), false } }),
+          "a plugin scheme can be registered with bindings");
+    check(shortcutRegistry->isPluginScheme(QStringLiteral("plugin-emacs")),
+          "the plugin scheme is marked as plugin-defined");
+    check(shortcutRegistry->setActiveScheme(QStringLiteral("plugin-emacs")), "the plugin scheme can be activated");
+    check(sequences(QStringLiteral("Test/Rename"), QStringLiteral("window")) == QList<QKeySequence> { key("F6") },
+          "the plugin scheme binding is active");
+    check(!shortcutRegistry->setBindings(QStringLiteral("Test/Rename"), QStringLiteral("window"), { key("F7") }),
+          "a plugin scheme is read-only");
+    check(!shortcutRegistry->renameScheme(QStringLiteral("plugin-emacs"), QStringLiteral("Renamed")),
+          "a plugin scheme cannot be renamed");
+    check(!shortcutRegistry->removeScheme(QStringLiteral("plugin-emacs")),
+          "a plugin scheme cannot be removed through removeScheme()");
+
+    const auto childId = shortcutRegistry->copyScheme(QStringLiteral("plugin-emacs"), QStringLiteral("Plugin Child"));
+    check(!childId.isEmpty(), "a plugin scheme can be copied into a user scheme");
+    check(shortcutRegistry->setActiveScheme(childId), "the copied child scheme can be activated");
+    check(shortcutRegistry->setBindings(QStringLiteral("Test/Rename"), QStringLiteral("window"), { key("F7") }),
+          "the child scheme can override the plugin binding");
+    check(sequences(QStringLiteral("Test/Rename"), QStringLiteral("window")) == QList<QKeySequence> { key("F7") },
+          "the child override is active");
+    check(shortcutRegistry->resetCommand(QStringLiteral("Test/Rename")), "Reset Command clears the child override");
+    check(sequences(QStringLiteral("Test/Rename"), QStringLiteral("window")) == QList<QKeySequence> { key("F6") },
+          "the child falls back to the plugin parent");
+    check(shortcutRegistry->removeScheme(childId), "the copied child scheme can be removed");
+    check(shortcutRegistry->setActiveScheme(QStringLiteral("plugin-emacs")),
+          "the plugin scheme can be active across a reload");
+    shortcutRegistry->reload();
+    check(shortcutRegistry->isPluginScheme(QStringLiteral("plugin-emacs")), "reload preserves a plugin scheme");
+    check(sequences(QStringLiteral("Test/Rename"), QStringLiteral("window")) == QList<QKeySequence> { key("F6") },
+          "reload preserves the plugin scheme bindings");
+    check(shortcutRegistry->unregisterScheme(QStringLiteral("plugin-emacs")), "a plugin scheme can be unregistered");
+    check(shortcutRegistry->activeScheme() == QStringLiteral("default"),
+          "unregistering the active plugin scheme falls back to default");
+
     // Persistence: write a binding, reload and observe it.
     check(shortcutRegistry->setBindings(QStringLiteral("Test/Rename"), QStringLiteral("window"), { key("Ctrl+Alt+R") }),
           "a window binding can be persisted");

@@ -329,6 +329,14 @@ void testViewOverridesAll()
     window.executeCommand(QString(CommandId));
     check(viewHandler.executeCount == 1 && perspectiveHandler.executeCount == 0 && windowHandler.executeCount == 0,
           "only the view handler ran");
+
+    // The handlers are stack objects destroyed before the window; a view that keeps a raw
+    // handler pointer must drop it before the handler dies, or a later refresh resolves a
+    // dangling pointer. Production views own their handlers; the test detaches explicitly.
+    view->setHandler(QString(CommandId), nullptr);
+    perspective->unregisterHandler(QString(CommandId));
+    window.unregisterHandler(QString(CommandId));
+    settle();
 }
 
 void testAcceptsRejectsParameters()

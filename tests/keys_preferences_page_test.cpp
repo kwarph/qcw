@@ -3,18 +3,24 @@
 
 // Checks the Keys preferences page: catalog rows, quick filter, selection detail and Unbind.
 
+#include "QcwActionSetRegistry.h"
 #include "QcwCommandRegistry.h"
 #include "QcwKeysPreferencesPage.h"
+#include "QcwKeyAssist.h"
 #include "QcwSettings.h"
 #include "QcwShortcutRegistry.h"
 #include "QcwTableView.h"
 
 #include <QApplication>
+#include <QCheckBox>
 #include <QComboBox>
+#include <QDialog>
+#include <QFile>
 #include <QKeySequenceEdit>
 #include <QLineEdit>
 #include <QPushButton>
 #include <QSettings>
+#include <QTimer>
 #include <QTemporaryDir>
 
 #include <cstdio>
@@ -83,6 +89,7 @@ int main(int argc, char* argv[])
         return QSettings { settingsPath, QSettings::IniFormat };
     });
 
+    actionSetRegistry->registerActionSet({ QStringLiteral("debug"), QStringLiteral("Debug") });
     registerCommand("Test/KeysSave", "Keys Save", QKeySequence { QStringLiteral("Ctrl+S") });
     registerCommand("Test/KeysClose", "Keys Close", QKeySequence { QStringLiteral("Ctrl+W") });
     shortcutRegistry->reload();
@@ -112,6 +119,65 @@ int main(int argc, char* argv[])
 
     filter->clear();
     settle();
+
+    auto* contextCombo = page.findChild<QComboBox*>(QStringLiteral("keysContextCombo"));
+    check(contextCombo && contextCombo->findData(QStringLiteral("actionSet:debug")) >= 0,
+          "the When combo lists a registered action set");
+    check(shortcutRegistry->contextParent(QStringLiteral("actionSet:debug")) == QStringLiteral("window"),
+          "the page registers the action-set context under window");
+
+    auto* filters = page.findChild<QPushButton*>(QStringLiteral("keysFiltersButton"));
+    auto* exportButton = page.findChild<QPushButton*>(QStringLiteral("keysExportButton"));
+    check(filters && filters->isEnabled(), "the advanced Filters button is available");
+    check(exportButton && exportButton->isEnabled(), "the Export CSV button is available");
+
+    QTimer::singleShot(0, []
+    {
+        auto* dialog = qobject_cast<QDialog*>(QApplication::activeModalWidget());
+        if (!dialog)
+        {
+            return;
+        }
+
+        if (auto* command = dialog->findChild<QLineEdit*>(QStringLiteral("keysFilterCommand")))
+        {
+            command->setText(QStringLiteral("Keys Save"));
+        }
+        dialog->accept();
+    });
+    if (filters)
+    {
+        filters->click();
+        settle();
+    }
+    check(page.filter().commandText == QStringLiteral("Keys Save"),
+          "the Filters dialog writes the page's advanced filter");
+    check(table->model()->rowCount() == 1, "the dialog's command filter narrows the table");
+    page.setFilter({});
+    settle();
+
+    QcwKeysFilter advanced;
+    advanced.commandText = QStringLiteral("Keys Save");
+    page.setFilter(advanced);
+    settle();
+    check(page.filter().commandText == QStringLiteral("Keys Save"), "the advanced filter is retained by the page");
+    check(table->model()->rowCount() == 1, "the advanced command filter narrows the table");
+    page.setFilter({});
+    settle();
+    check(table->model()->rowCount() >= 2, "clearing the advanced filter restores every row");
+
+    auto* keyboardAssist = page.findChild<QCheckBox*>(QStringLiteral("keyAssistKeyboard"));
+    auto* mouseAssist = page.findChild<QCheckBox*>(QStringLiteral("keyAssistMouse"));
+    check(keyboardAssist && mouseAssist, "the key-assist switches are on the page");
+    if (keyboardAssist && mouseAssist)
+    {
+        check(!keyboardAssist->isChecked() && !mouseAssist->isChecked(), "key assist starts disabled");
+        keyboardAssist->setChecked(true);
+        settle();
+        check(keyAssist->keyboardEnabled(), "the keyboard checkbox writes the key-assist setting");
+        keyboardAssist->setChecked(false);
+        settle();
+    }
 
     auto* schemeCombo = page.findChild<QComboBox*>(QStringLiteral("keysSchemeCombo"));
     check(schemeCombo && schemeCombo->count() == 1 &&
@@ -148,9 +214,29 @@ int main(int argc, char* argv[])
     check(shortcutRegistry->hasOverride(QStringLiteral("Test/KeysSave"), QStringLiteral("window")),
           "Unbind stores an explicit tombstone over the default");
 
+    QcwKeysFilter userOnly;
+    userOnly.onlyUserModified = true;
+    page.setFilter(userOnly);
+    settle();
+    check(table->model()->rowCount() == 1, "the user-modified filter keeps only the tombstone row");
+
+    const auto csvPath = directory.filePath(QStringLiteral("keys.csv"));
+    check(page.exportToCsv(csvPath), "the page exports a CSV report");
+    QFile csvFile { csvPath };
+    if (csvFile.open(QIODevice::ReadOnly))
+    {
+        const auto data = csvFile.readAll();
+        check(data.startsWith(QByteArray::fromHex("EFBBBF")), "the CSV starts with a UTF-8 BOM");
+        check(data.contains("\"Command\",\"Command ID\""), "the CSV has the report header");
+        check(data.contains("\"Test/KeysSave\""), "the CSV names the command id");
+        check(data.contains("\"U\""), "the CSV marks the user override");
+    }
+
+    page.setFilter({});
     check(shortcutRegistry->resetCommand(QStringLiteral("Test/KeysSave")), "the test cleans the override it created");
     commandRegistry->unregisterCommand(QStringLiteral("Test/KeysSave"));
     commandRegistry->unregisterCommand(QStringLiteral("Test/KeysClose"));
+    actionSetRegistry->unregisterActionSet(QStringLiteral("debug"));
 
     std::fprintf(stderr, "%s (%d failure(s))\n", failures == 0 ? "PASS" : "FAIL", failures);
     return failures == 0 ? 0 : 1;

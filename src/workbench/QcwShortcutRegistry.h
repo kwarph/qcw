@@ -48,6 +48,9 @@ struct QCW_EXPORT QcwShortcutContext
  * @details The built-in @c default scheme is always present and cannot be removed or renamed.
  * Its name is supplied by the registry and follows the UI language. A user scheme stores only
  * the overrides the user made; the command declarations remain the fallback for every scheme.
+ * A plugin-declared scheme is read-only and stores its bindings in memory; users copy it to a
+ * user scheme before editing. A scheme may name a @c parentId; its effective cells walk that
+ * chain and stop at the first scheme that has an entry for the cell.
  */
 struct QCW_EXPORT QcwKeyScheme
 {
@@ -56,6 +59,9 @@ struct QCW_EXPORT QcwKeyScheme
 
     /// Display name. The built-in scheme's name is translated by the registry.
     QString name;
+
+    /// Parent scheme id, or empty for an independent scheme. The default scheme has no parent.
+    QString parentId;
 };
 
 /**
@@ -153,6 +159,9 @@ public:
     /// The context id for a view type: @c "view:" + @p viewType.
     static QString viewContextId(const QString& viewType);
 
+    /// The context id for an action set: @c "actionSet:" + @p actionSetId.
+    static QString actionSetContextId(const QString& actionSetId);
+
     // --- schemes -----------------------------------------------------------------
 
     /// Every scheme; @c default comes first, then user schemes by name.
@@ -170,8 +179,28 @@ public:
     /// Renames a user scheme; false for @c default, an unknown id or a duplicate name.
     bool renameScheme(const QString& schemeId, const QString& name);
 
-    /// Removes a user scheme; false for @c default or an unknown id.
+    /// Removes a user scheme; false for @c default, an unknown or a plugin-declared scheme.
     bool removeScheme(const QString& schemeId);
+
+    /**
+     * @brief Declares an in-memory plugin scheme, optionally with its initial bindings.
+     * @return False for an invalid id, the reserved @c default id, a missing/cyclic parent, or
+     *         an invalid binding context.
+     *
+     * @details Re-registering the same id replaces the scheme and its bindings, so a plugin can
+     * re-register translated names on a language change. Plugin schemes survive
+     * @c reload() (which only replaces the persisted user schemes) and are read-only in the
+     * Keys page: a user copies one before editing it. Call @c unregisterScheme() from tests or
+     * when a plugin is unloaded.
+     */
+    bool registerScheme(const QcwKeyScheme& scheme, const QList<QcwKeyBinding>& bindings = {});
+
+    /// Removes a plugin-declared scheme; false for a user or unknown scheme. Intended for tests
+    /// and plugin teardown; production plugins usually live for the whole process.
+    bool unregisterScheme(const QString& schemeId);
+
+    /// True when @p schemeId was declared through registerScheme().
+    bool isPluginScheme(const QString& schemeId) const;
 
     // --- bindings ----------------------------------------------------------------
 
@@ -245,21 +274,27 @@ private:
     static QString bindingKey(const QString& commandId, const QString& contextId);
 
     QList<QKeySequence> effectiveBindings(const QString& commandId, const QString& contextId) const;
+    QList<QKeySequence>
+    effectiveBindingsForScheme(const QString& commandId, const QString& contextId, const QString& schemeId) const;
     QList<QKeySequence> declaredDefaultList(const QString& commandId) const;
     void insertBuiltinContexts();
     QString makeSchemeId(const QString& name) const;
     bool schemeNameExists(const QString& name, const QString& excludeId = {}) const;
+    QString schemeParent(const QString& schemeId) const;
     void persistBindings(const QString& schemeId,
                          const QString& commandId,
                          const QString& contextId,
                          const QList<QKeySequence>& sequences,
                          bool remove);
     void persistSchemeName(const QString& schemeId, const QString& name);
+    void persistSchemeParent(const QString& schemeId, const QString& parentId);
     void removeSchemeGroup(const QString& schemeId);
 
     QMap<QString, QcwShortcutContext> mContexts;
     QMap<QString, QcwKeyScheme> mSchemes;
     QMap<QString, QMap<QString, QList<QKeySequence>>> mSchemeBindings;
+    QMap<QString, QcwKeyScheme> mPluginSchemes;
+    QMap<QString, QMap<QString, QList<QKeySequence>>> mPluginBindings;
     QString mActiveScheme { QStringLiteral("default") };
     mutable QSet<QString> mWarnedConflicts;
 };

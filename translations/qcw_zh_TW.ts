@@ -1259,67 +1259,128 @@
     <context>
         <name>QcwKeysPreferencesPage</name>
         <message>
-            <location filename="../src/workbench/QcwKeysPreferencesPage.cpp" line="+79" />
+            <location filename="../src/workbench/QcwKeysPreferencesPage.cpp" line="+92" />
             <source>Press the new shortcut:</source>
             <translation>按下新的快速鍵：</translation>
         </message>
         <message>
-            <location line="+271" />
-            <location line="+220" />
+            <location line="+32" />
+            <source>Filters</source>
+            <translation>過濾</translation>
+        </message>
+        <message>
+            <location line="+6" />
+            <source>Command contains:</source>
+            <translation>命令包含：</translation>
+        </message>
+        <message>
+            <location line="+3" />
+            <source>Binding contains:</source>
+            <translation>綁定包含：</translation>
+        </message>
+        <message>
+            <location line="+3" />
+            <source>When contexts:</source>
+            <translation>生效範圍上下文：</translation>
+        </message>
+        <message>
+            <location line="+54" />
+            <source>Categories:</source>
+            <translation>類別：</translation>
+        </message>
+        <message>
+            <location line="+7" />
+            <location line="+323" />
+            <location line="+988" />
+            <source>Application</source>
+            <translation>應用程式</translation>
+        </message>
+        <message>
+            <location line="-1296" />
+            <source>Include unbound commands</source>
+            <translation>包含未綁定命令</translation>
+        </message>
+        <message>
+            <location line="+3" />
+            <source>Only conflicts</source>
+            <translation>僅衝突項</translation>
+        </message>
+        <message>
+            <location line="+3" />
+            <source>Only user-modified</source>
+            <translation>僅使用者修改項</translation>
+        </message>
+        <message>
+            <location line="+405" />
+            <location line="+266" />
             <source>Copy Scheme...</source>
             <translation>複製方案...</translation>
         </message>
         <message>
-            <location line="-219" />
-            <location line="+220" />
+            <location line="-265" />
+            <location line="+266" />
             <source>Rename Scheme...</source>
             <translation>重新命名方案...</translation>
         </message>
         <message>
-            <location line="-219" />
-            <location line="+220" />
+            <location line="-265" />
+            <location line="+266" />
             <source>Delete Scheme...</source>
             <translation>刪除方案...</translation>
         </message>
         <message>
-            <location line="-211" />
-            <location line="+205" />
+            <location line="-257" />
+            <location line="+246" />
             <source>Filter commands...</source>
             <translation>過濾命令...</translation>
         </message>
         <message>
-            <location line="-146" />
-            <location line="+154" />
+            <location line="-186" />
+            <location line="+199" />
+            <location line="+603" />
             <source>Command</source>
             <translation>命令</translation>
         </message>
         <message>
-            <location line="-154" />
-            <location line="+154" />
+            <location line="-802" />
+            <location line="+199" />
+            <location line="+606" />
             <source>When</source>
             <translation>生效範圍</translation>
         </message>
         <message>
-            <location line="-146" />
-            <location line="+139" />
-            <location line="+316" />
+            <location line="-797" />
+            <location line="+179" />
+            <location line="+344" />
             <source>Copy Command</source>
             <translation>複製命令</translation>
         </message>
         <message>
-            <location line="-454" />
-            <location line="+139" />
+            <location line="-522" />
+            <location line="+179" />
             <source>Unbind Command</source>
             <translation>解除綁定</translation>
         </message>
         <message>
-            <location line="-138" />
-            <location line="+139" />
+            <location line="-178" />
+            <location line="+179" />
             <source>Restore Command</source>
             <translation>還原命令</translation>
         </message>
         <message>
-            <location line="-10" />
+            <location line="-178" />
+            <location line="+179" />
+            <source>Filters...</source>
+            <translation>過濾...</translation>
+        </message>
+        <message>
+            <location line="-177" />
+            <location line="+178" />
+            <source>Export CSV...</source>
+            <translation>匯出 CSV...</translation>
+        </message>
+        <message>
+            <location line="-12" />
             <source>Scheme:</source>
             <translation>方案：</translation>
         </message>
@@ -1354,7 +1415,22 @@
             <translation>管理按鍵方案</translation>
         </message>
         <message>
-            <location line="+248" />
+            <location line="+7" />
+            <source>Key Assist</source>
+            <translation>快速鍵提示</translation>
+        </message>
+        <message>
+            <location line="+1" />
+            <source>Show key assist for keyboard commands</source>
+            <translation>鍵盤命令顯示快速鍵提示</translation>
+        </message>
+        <message>
+            <location line="+1" />
+            <source>Show key assist for mouse commands</source>
+            <translation>滑鼠命令顯示快速鍵提示</translation>
+        </message>
+        <message>
+            <location line="+267" />
             <location line="+54" />
             <location line="+33" />
             <source>Shortcut Conflict</source>
@@ -1414,12 +1490,62 @@
             <translation>刪除目前方案及其綁定？</translation>
         </message>
         <message>
-            <location line="+38" />
+            <location line="+35" />
+            <source>Export Keys</source>
+            <translation>匯出快速鍵</translation>
+        </message>
+        <message>
+            <location line="+2" />
+            <source>CSV Files (*.csv);;All Files (*)</source>
+            <translation>CSV 檔案 (*.csv);;所有檔案 (*)</translation>
+        </message>
+        <message>
+            <location line="+8" />
+            <source>Export Keys Failed</source>
+            <translation>匯出快速鍵失敗</translation>
+        </message>
+        <message>
+            <location line="+1" />
+            <source>Could not write the file.</source>
+            <translation>無法寫入檔案。</translation>
+        </message>
+        <message>
+            <location line="+35" />
             <source>Keys</source>
             <translation>快速鍵</translation>
         </message>
         <message>
-            <location line="+18" />
+            <location line="+65" />
+            <source>Command ID</source>
+            <translation>命令 ID</translation>
+        </message>
+        <message>
+            <location line="+1" />
+            <source>Binding</source>
+            <translation>綁定</translation>
+        </message>
+        <message>
+            <location line="+2" />
+            <source>Category</source>
+            <translation>類別</translation>
+        </message>
+        <message>
+            <location line="+1" />
+            <source>Scheme</source>
+            <translation>方案</translation>
+        </message>
+        <message>
+            <location line="+1" />
+            <source>User</source>
+            <translation>使用者</translation>
+        </message>
+        <message>
+            <location line="+1" />
+            <source>Conflict</source>
+            <translation>衝突</translation>
+        </message>
+        <message>
+            <location line="+24" />
             <source>Restore Keys</source>
             <translation>還原快速鍵</translation>
         </message>
@@ -1432,7 +1558,7 @@
     <context>
         <name>QcwKeysTableModel</name>
         <message>
-            <location line="-949" />
+            <location line="-1213" />
             <source>Command</source>
             <translation>命令</translation>
         </message>
@@ -1737,7 +1863,7 @@ Link: %2</source>
     <context>
         <name>QcwOpenPerspectiveDialog</name>
         <message>
-            <location filename="../src/workbench/QcwWindow.cpp" line="+3603" />
+            <location filename="../src/workbench/QcwWindow.cpp" line="+3635" />
             <source>Open Perspective</source>
             <translation>開啟透視圖</translation>
         </message>
@@ -1907,7 +2033,7 @@ Link: %2</source>
             <translation>檢視</translation>
         </message>
         <message>
-            <location line="+98" />
+            <location line="+110" />
             <location line="+93" />
             <source>Default</source>
             <translation>預設</translation>
@@ -2145,7 +2271,7 @@ Link: %2</source>
     <context>
         <name>QcwWindow</name>
         <message>
-            <location filename="../src/workbench/QcwWindow.cpp" line="-1803" />
+            <location filename="../src/workbench/QcwWindow.cpp" line="-1818" />
             <location line="+238" />
             <source>&amp;File</source>
             <translation>檔案(&amp;F)</translation>
@@ -2181,7 +2307,7 @@ Link: %2</source>
             <translation>透視圖</translation>
         </message>
         <message>
-            <location line="+462" />
+            <location line="+477" />
             <source>(No view creators available)</source>
             <translation>（沒有可用的檢視建立器）</translation>
         </message>
@@ -2221,13 +2347,13 @@ Link: %2</source>
             <translation>儲存透視圖「%1」失敗。請確認設定目錄可寫入。</translation>
         </message>
         <message>
-            <location line="-889" />
+            <location line="-904" />
             <location line="+226" />
             <source>&amp;Help</source>
             <translation>說明(&amp;H)</translation>
         </message>
         <message>
-            <location line="+790" />
+            <location line="+805" />
             <location line="+112" />
             <source>Open Perspective Failed</source>
             <translation>開啟透視圖失敗</translation>

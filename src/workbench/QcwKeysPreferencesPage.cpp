@@ -3,7 +3,9 @@
 
 #include "QcwKeysPreferencesPage.h"
 
+#include "QcwActionSetRegistry.h"
 #include "QcwCommandRegistry.h"
+#include "QcwKeyAssist.h"
 #include "QcwShortcutRegistry.h"
 #include "QcwTableDataType.h"
 #include "QcwTableModel.h"
@@ -11,11 +13,15 @@
 #include "QcwTableView.h"
 
 #include <QAction>
+#include <QCheckBox>
 #include <QComboBox>
 #include <QCoreApplication>
+#include <QDir>
 #include <QDialog>
 #include <QDialogButtonBox>
 #include <QEvent>
+#include <QFile>
+#include <QFileDialog>
 #include <QFormLayout>
 #include <QGridLayout>
 #include <QGroupBox>
@@ -26,14 +32,21 @@
 #include <QKeySequenceEdit>
 #include <QLabel>
 #include <QLineEdit>
+#include <QListWidget>
 #include <QMenu>
 #include <QMessageBox>
 #include <QPushButton>
 #include <QSignalBlocker>
 #include <QTableWidget>
+#include <QTextStream>
+#include <QStringConverter>
 #include <QToolButton>
+#include <QTreeWidget>
+#include <QTreeWidgetItemIterator>
 #include <QVBoxLayout>
 
+#include <algorithm>
+#include <functional>
 #include <optional>
 #include <utility>
 
@@ -99,6 +112,191 @@ public:
 
 private:
     QKeySequenceEdit* mEdit { nullptr };
+};
+
+/// The advanced filter dialog: command/binding text, context tree and category checklist.
+class QcwKeysFilterDialog : public QDialog
+{
+public:
+    QcwKeysFilterDialog(const QcwKeysFilter& initial, QWidget* parent) :
+        QDialog { parent }
+    {
+        setWindowTitle(QcwKeysPreferencesPage::tr("Filters"));
+        auto* layout = new QVBoxLayout { this };
+
+        auto* textLayout = new QFormLayout;
+        mCommandEdit = new QLineEdit { initial.commandText, this };
+        mCommandEdit->setObjectName(QStringLiteral("keysFilterCommand"));
+        textLayout->addRow(QcwKeysPreferencesPage::tr("Command contains:"), mCommandEdit);
+        mBindingEdit = new QLineEdit { initial.bindingText, this };
+        mBindingEdit->setObjectName(QStringLiteral("keysFilterBinding"));
+        textLayout->addRow(QcwKeysPreferencesPage::tr("Binding contains:"), mBindingEdit);
+        layout->addLayout(textLayout);
+
+        layout->addWidget(new QLabel { QcwKeysPreferencesPage::tr("When contexts:"), this });
+        mContextTree = new QTreeWidget { this };
+        mContextTree->setObjectName(QStringLiteral("keysFilterContexts"));
+        mContextTree->setHeaderHidden(true);
+        mContextTree->setRootIsDecorated(true);
+        mContextTree->setMaximumHeight(170);
+
+        const auto contexts = shortcutRegistry->contexts();
+        QMap<QString, QList<QcwShortcutContext>> children;
+        for (const auto& context : contexts)
+        {
+            children[context.parentId].append(context);
+        }
+
+        std::function<void(QTreeWidgetItem*, const QString&)> addContext =
+            [&](QTreeWidgetItem* parentItem, const QString& parentId)
+        {
+            const auto childContexts = children.value(parentId);
+            for (const auto& context : childContexts)
+            {
+                auto* item = parentItem ? new QTreeWidgetItem { parentItem } : new QTreeWidgetItem { mContextTree };
+                item->setText(0, shortcutRegistry->contextLabel(context.id));
+                item->setData(0, Qt::UserRole, context.id);
+                item->setFlags(item->flags() | Qt::ItemIsUserCheckable);
+                item->setCheckState(0, initial.contextIds.contains(context.id) ? Qt::Checked : Qt::Unchecked);
+                addContext(item, context.id);
+            }
+        };
+        addContext(nullptr, QString());
+        mContextTree->expandAll();
+        layout->addWidget(mContextTree);
+
+        QObject::connect(mContextTree, &QTreeWidget::itemChanged, this, [this](QTreeWidgetItem* item, int)
+        {
+            if (mPropagatingContexts)
+            {
+                return;
+            }
+
+            mPropagatingContexts = true;
+            const auto state = item->checkState(0);
+            std::function<void(QTreeWidgetItem*)> propagate = [&](QTreeWidgetItem* parent)
+            {
+                for (int i = 0; i < parent->childCount(); ++i)
+                {
+                    auto* child = parent->child(i);
+                    child->setCheckState(0, state);
+                    propagate(child);
+                }
+            };
+            propagate(item);
+            mPropagatingContexts = false;
+        });
+
+        layout->addWidget(new QLabel { QcwKeysPreferencesPage::tr("Categories:"), this });
+        mCategoryList = new QListWidget { this };
+        mCategoryList->setObjectName(QStringLiteral("keysFilterCategories"));
+        mCategoryList->setMaximumHeight(130);
+        QSet<QString> categories;
+        for (const auto& info : commandRegistry->commands())
+        {
+            categories.insert(info.category.isEmpty() ? QcwKeysPreferencesPage::tr("Application") : info.category);
+        }
+        QStringList sortedCategories = categories.values();
+        std::sort(sortedCategories.begin(), sortedCategories.end(), [](const QString& left, const QString& right)
+        {
+            return QString::compare(left, right, Qt::CaseInsensitive) < 0;
+        });
+        for (const auto& category : sortedCategories)
+        {
+            auto* item = new QListWidgetItem { category, mCategoryList };
+            item->setFlags(item->flags() | Qt::ItemIsUserCheckable);
+            item->setCheckState(initial.categories.contains(category) ? Qt::Checked : Qt::Unchecked);
+        }
+        layout->addWidget(mCategoryList);
+
+        mIncludeUnbound = new QCheckBox { QcwKeysPreferencesPage::tr("Include unbound commands"), this };
+        mIncludeUnbound->setChecked(initial.includeUnbound);
+        layout->addWidget(mIncludeUnbound);
+        mOnlyConflicts = new QCheckBox { QcwKeysPreferencesPage::tr("Only conflicts"), this };
+        mOnlyConflicts->setChecked(initial.onlyConflicts);
+        layout->addWidget(mOnlyConflicts);
+        mOnlyUserModified = new QCheckBox { QcwKeysPreferencesPage::tr("Only user-modified"), this };
+        mOnlyUserModified->setChecked(initial.onlyUserModified);
+        layout->addWidget(mOnlyUserModified);
+
+        auto* buttons =
+            new QDialogButtonBox { QDialogButtonBox::Ok | QDialogButtonBox::Cancel | QDialogButtonBox::Reset, this };
+        layout->addWidget(buttons);
+        QObject::connect(buttons, &QDialogButtonBox::accepted, this, &QDialog::accept);
+        QObject::connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
+        QObject::connect(buttons, &QDialogButtonBox::clicked, this, [this, buttons](QAbstractButton* button)
+        {
+            if (buttons->buttonRole(button) == QDialogButtonBox::ResetRole)
+            {
+                reset();
+            }
+        });
+
+        resize(440, 560);
+    }
+
+    QcwKeysFilter filter() const
+    {
+        QcwKeysFilter result;
+        result.commandText = mCommandEdit->text().trimmed();
+        result.bindingText = mBindingEdit->text().trimmed();
+        result.includeUnbound = mIncludeUnbound->isChecked();
+        result.onlyConflicts = mOnlyConflicts->isChecked();
+        result.onlyUserModified = mOnlyUserModified->isChecked();
+
+        QTreeWidgetItemIterator contexts { mContextTree };
+        while (*contexts)
+        {
+            auto* item = *contexts;
+            if (item->checkState(0) == Qt::Checked)
+            {
+                result.contextIds.insert(item->data(0, Qt::UserRole).toString());
+            }
+            ++contexts;
+        }
+
+        for (int i = 0; i < mCategoryList->count(); ++i)
+        {
+            auto* item = mCategoryList->item(i);
+            if (item->checkState() == Qt::Checked)
+            {
+                result.categories.insert(item->text());
+            }
+        }
+
+        return result;
+    }
+
+private:
+    void reset()
+    {
+        mCommandEdit->clear();
+        mBindingEdit->clear();
+        mIncludeUnbound->setChecked(true);
+        mOnlyConflicts->setChecked(false);
+        mOnlyUserModified->setChecked(false);
+        mPropagatingContexts = true;
+        QTreeWidgetItemIterator contexts { mContextTree };
+        while (*contexts)
+        {
+            (*contexts)->setCheckState(0, Qt::Unchecked);
+            ++contexts;
+        }
+        for (int i = 0; i < mCategoryList->count(); ++i)
+        {
+            mCategoryList->item(i)->setCheckState(Qt::Unchecked);
+        }
+        mPropagatingContexts = false;
+    }
+
+    QLineEdit* mCommandEdit { nullptr };
+    QLineEdit* mBindingEdit { nullptr };
+    QTreeWidget* mContextTree { nullptr };
+    QListWidget* mCategoryList { nullptr };
+    QCheckBox* mIncludeUnbound { nullptr };
+    QCheckBox* mOnlyConflicts { nullptr };
+    QCheckBox* mOnlyUserModified { nullptr };
+    bool mPropagatingContexts { false };
 };
 
 class QcwKeysTableModel : public QcwTableModel
@@ -247,6 +445,13 @@ public:
         endFilterChange(Direction::Rows);
     }
 
+    void setFilter(const QcwKeysFilter& filter)
+    {
+        beginFilterChange();
+        mFilter = filter;
+        endFilterChange(Direction::Rows);
+    }
+
 protected:
     bool filterAcceptsRow(int sourceRow, const QModelIndex& sourceParent) const override
     {
@@ -255,17 +460,76 @@ protected:
             return false;
         }
 
-        if (mQuery.isEmpty())
+        const auto index = sourceModel()->index(sourceRow, 0, sourceParent);
+        if (!mQuery.isEmpty() && !index.data(SearchRole).toString().contains(mQuery, Qt::CaseInsensitive))
+        {
+            return false;
+        }
+
+        auto* keysModel = static_cast<QcwKeysTableModel*>(sourceModel());
+        const auto row = keysModel->rowAt(sourceRow);
+        if (!row)
         {
             return true;
         }
 
-        const auto index = sourceModel()->index(sourceRow, 0, sourceParent);
-        return index.data(SearchRole).toString().contains(mQuery, Qt::CaseInsensitive);
+        if (!mFilter.includeUnbound && row->sequence.isEmpty())
+        {
+            return false;
+        }
+        if (mFilter.onlyConflicts && !row->conflict)
+        {
+            return false;
+        }
+        if (mFilter.onlyUserModified && !row->userDefined)
+        {
+            return false;
+        }
+        if (!mFilter.commandText.isEmpty())
+        {
+            const auto haystack = row->label.isEmpty() ? row->commandId : row->label;
+            if (!haystack.contains(mFilter.commandText, Qt::CaseInsensitive) &&
+                !row->commandId.contains(mFilter.commandText, Qt::CaseInsensitive))
+            {
+                return false;
+            }
+        }
+        if (!mFilter.bindingText.isEmpty() &&
+            !row->sequence.toString(QKeySequence::NativeText).contains(mFilter.bindingText, Qt::CaseInsensitive))
+        {
+            return false;
+        }
+        if (!mFilter.contextIds.isEmpty())
+        {
+            bool matches = false;
+            for (const auto& selected : mFilter.contextIds)
+            {
+                if (shortcutRegistry->isContextAncestor(selected, row->contextId))
+                {
+                    matches = true;
+                    break;
+                }
+            }
+            if (!matches)
+            {
+                return false;
+            }
+        }
+        if (!mFilter.categories.isEmpty())
+        {
+            const auto category = row->category.isEmpty() ? QcwKeysPreferencesPage::tr("Application") : row->category;
+            if (!mFilter.categories.contains(category))
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 
 private:
     QString mQuery;
+    QcwKeysFilter mFilter;
 };
 
 } // namespace
@@ -298,6 +562,8 @@ public:
     void copyScheme();
     void renameScheme();
     void deleteScheme();
+    void showFilters();
+    void exportCsv();
     void setOwnChange(bool own);
 
     QcwKeysPreferencesPage* owner;
@@ -318,15 +584,22 @@ public:
     QComboBox* contextCombo { nullptr };
     QLabel* conflictsCaption { nullptr };
     QTableWidget* conflictsTable { nullptr };
+    QGroupBox* keyAssistGroup { nullptr };
+    QCheckBox* keyAssistKeyboard { nullptr };
+    QCheckBox* keyAssistMouse { nullptr };
     QPushButton* addButton { nullptr };
     QPushButton* unbindButton { nullptr };
     QPushButton* restoreButton { nullptr };
+    QPushButton* filtersButton { nullptr };
+    QPushButton* exportButton { nullptr };
     QAction* copySchemeAction { nullptr };
     QAction* renameSchemeAction { nullptr };
     QAction* deleteSchemeAction { nullptr };
+    QcwKeysFilter advancedFilter;
     bool updating { false };
     bool rebuilding { false };
     bool ownChange { false };
+    bool registeringContexts { false };
 };
 
 void QcwKeysPreferencesPagePrivate::setupUi()
@@ -411,6 +684,7 @@ void QcwKeysPreferencesPagePrivate::setupUi()
     whenCaption = new QLabel { detailGroup };
     detailLayout->addWidget(whenCaption, 2, 2);
     contextCombo = new QComboBox { detailGroup };
+    contextCombo->setObjectName(QStringLiteral("keysContextCombo"));
     detailLayout->addWidget(contextCombo, 2, 3);
 
     conflictsCaption = new QLabel { detailGroup };
@@ -428,13 +702,45 @@ void QcwKeysPreferencesPagePrivate::setupUi()
     addButton = new QPushButton { QcwKeysPreferencesPage::tr("Copy Command"), detailGroup };
     unbindButton = new QPushButton { QcwKeysPreferencesPage::tr("Unbind Command"), detailGroup };
     restoreButton = new QPushButton { QcwKeysPreferencesPage::tr("Restore Command"), detailGroup };
+    filtersButton = new QPushButton { QcwKeysPreferencesPage::tr("Filters..."), detailGroup };
+    filtersButton->setObjectName(QStringLiteral("keysFiltersButton"));
+    exportButton = new QPushButton { QcwKeysPreferencesPage::tr("Export CSV..."), detailGroup };
+    exportButton->setObjectName(QStringLiteral("keysExportButton"));
     buttonLayout->addWidget(addButton);
     buttonLayout->addWidget(unbindButton);
     buttonLayout->addWidget(restoreButton);
     buttonLayout->addStretch(1);
+    buttonLayout->addWidget(filtersButton);
+    buttonLayout->addWidget(exportButton);
     detailLayout->addLayout(buttonLayout, 5, 0, 1, 4);
 
     layout->addWidget(detailGroup);
+
+    keyAssistGroup = new QGroupBox { owner };
+    auto* keyAssistLayout = new QVBoxLayout { keyAssistGroup };
+    keyAssistKeyboard = new QCheckBox { keyAssistGroup };
+    keyAssistKeyboard->setObjectName(QStringLiteral("keyAssistKeyboard"));
+    keyAssistLayout->addWidget(keyAssistKeyboard);
+    keyAssistMouse = new QCheckBox { keyAssistGroup };
+    keyAssistMouse->setObjectName(QStringLiteral("keyAssistMouse"));
+    keyAssistLayout->addWidget(keyAssistMouse);
+    layout->addWidget(keyAssistGroup);
+
+    QObject::connect(keyAssistKeyboard, &QCheckBox::toggled, owner, [](bool checked)
+    {
+        keyAssist->setKeyboardEnabled(checked);
+    });
+    QObject::connect(keyAssistMouse, &QCheckBox::toggled, owner, [](bool checked)
+    {
+        keyAssist->setMouseEnabled(checked);
+    });
+
+    {
+        const QSignalBlocker keyboardBlocker { keyAssistKeyboard };
+        const QSignalBlocker mouseBlocker { keyAssistMouse };
+        keyAssistKeyboard->setChecked(keyAssist->keyboardEnabled());
+        keyAssistMouse->setChecked(keyAssist->mouseEnabled());
+    }
 
     QObject::connect(schemeCombo, &QComboBox::currentIndexChanged, owner, [this]
     {
@@ -499,6 +805,14 @@ void QcwKeysPreferencesPagePrivate::setupUi()
     {
         restoreSelectedCommand();
     });
+    QObject::connect(filtersButton, &QPushButton::clicked, owner, [this]
+    {
+        showFilters();
+    });
+    QObject::connect(exportButton, &QPushButton::clicked, owner, [this]
+    {
+        exportCsv();
+    });
 
     QObject::connect(copySchemeAction, &QAction::triggered, owner, [this]
     {
@@ -530,7 +844,7 @@ void QcwKeysPreferencesPagePrivate::setupUi()
     });
     QObject::connect(shortcutRegistry, &QcwShortcutRegistry::contextsChanged, owner, [this]
     {
-        if (!ownChange)
+        if (!ownChange && !registeringContexts)
         {
             populateContexts();
             rebuild();
@@ -567,6 +881,11 @@ void QcwKeysPreferencesPagePrivate::retranslateUi()
     addButton->setText(QcwKeysPreferencesPage::tr("Copy Command"));
     unbindButton->setText(QcwKeysPreferencesPage::tr("Unbind Command"));
     restoreButton->setText(QcwKeysPreferencesPage::tr("Restore Command"));
+    filtersButton->setText(QcwKeysPreferencesPage::tr("Filters..."));
+    exportButton->setText(QcwKeysPreferencesPage::tr("Export CSV..."));
+    keyAssistGroup->setTitle(QcwKeysPreferencesPage::tr("Key Assist"));
+    keyAssistKeyboard->setText(QcwKeysPreferencesPage::tr("Show key assist for keyboard commands"));
+    keyAssistMouse->setText(QcwKeysPreferencesPage::tr("Show key assist for mouse commands"));
     copySchemeAction->setText(QcwKeysPreferencesPage::tr("Copy Scheme..."));
     renameSchemeAction->setText(QcwKeysPreferencesPage::tr("Rename Scheme..."));
     deleteSchemeAction->setText(QcwKeysPreferencesPage::tr("Delete Scheme..."));
@@ -591,12 +910,33 @@ void QcwKeysPreferencesPagePrivate::populateSchemes()
     }
 
     const bool isDefault = active == QLatin1String("default");
-    renameSchemeAction->setEnabled(!isDefault);
-    deleteSchemeAction->setEnabled(!isDefault);
+    const bool isPlugin = shortcutRegistry->isPluginScheme(active);
+    renameSchemeAction->setEnabled(!isDefault && !isPlugin);
+    deleteSchemeAction->setEnabled(!isDefault && !isPlugin);
 }
 
 void QcwKeysPreferencesPagePrivate::populateContexts()
 {
+    // Give every registered action set a When context (actionSet:<id>). The registry activates
+    // these contexts through the current perspective even before the page ever registers a
+    // label; registration is what makes them selectable here.
+    registeringContexts = true;
+    QSet<QString> registered;
+    for (const auto& context : shortcutRegistry->contexts())
+    {
+        registered.insert(context.id);
+    }
+    for (const auto& actionSet : actionSetRegistry->allActionSets())
+    {
+        const auto contextId = QcwShortcutRegistry::actionSetContextId(actionSet.id);
+        if (!registered.contains(contextId) ||
+            (shortcutRegistry->contextLabel(contextId) != actionSet.label && !actionSet.label.isEmpty()))
+        {
+            shortcutRegistry->registerContext({ contextId, actionSet.label, QStringLiteral("window") });
+        }
+    }
+    registeringContexts = false;
+
     const QSignalBlocker blocker { contextCombo };
     const auto previous = contextCombo->currentData().toString();
     contextCombo->clear();
@@ -652,6 +992,7 @@ void QcwKeysPreferencesPagePrivate::rebuild()
 
     model->setRows(rows);
     proxy->setQuery(filterEdit->text());
+    proxy->setFilter(advancedFilter);
 
     if (selected)
     {
@@ -732,7 +1073,8 @@ void QcwKeysPreferencesPagePrivate::loadDetail()
         QStringLiteral("%1  (%2)").arg(row->label.isEmpty() ? row->commandId : row->label, row->commandId));
     descriptionLabel->setText(row->description);
     bindingEdit->setKeySequence(row->sequence);
-    bindingEdit->setEnabled(true);
+    const bool editable = !shortcutRegistry->isPluginScheme(shortcutRegistry->activeScheme());
+    bindingEdit->setEnabled(editable);
 
     populateContexts();
     const int contextIndex = contextCombo->findData(row->contextId);
@@ -740,7 +1082,7 @@ void QcwKeysPreferencesPagePrivate::loadDetail()
     {
         contextCombo->setCurrentIndex(contextIndex);
     }
-    contextCombo->setEnabled(!row->sequence.isEmpty());
+    contextCombo->setEnabled(!row->sequence.isEmpty() && editable);
 
     const auto conflicts = shortcutRegistry->conflictsFor(
         QcwKeyBinding { row->commandId, row->contextId, row->sequence, row->userDefined });
@@ -753,9 +1095,9 @@ void QcwKeysPreferencesPagePrivate::loadDetail()
         conflictsTable->setItem(i, 1, new QTableWidgetItem { shortcutRegistry->contextLabel(conflict.contextId) });
     }
 
-    addButton->setEnabled(true);
-    unbindButton->setEnabled(!row->sequence.isEmpty());
-    restoreButton->setEnabled(true);
+    addButton->setEnabled(editable);
+    unbindButton->setEnabled(editable && !row->sequence.isEmpty());
+    restoreButton->setEnabled(editable);
 
     updating = false;
 }
@@ -1019,12 +1361,55 @@ void QcwKeysPreferencesPagePrivate::deleteScheme()
     rebuild();
 }
 
+void QcwKeysPreferencesPagePrivate::showFilters()
+{
+    QcwKeysFilterDialog dialog { advancedFilter, owner };
+    if (dialog.exec() != QDialog::Accepted)
+    {
+        return;
+    }
+
+    advancedFilter = dialog.filter();
+    proxy->setFilter(advancedFilter);
+    if (proxy->rowCount() > 0)
+    {
+        tableView->setCurrentIndex(proxy->index(0, 0));
+    }
+    else
+    {
+        clearDetail();
+    }
+}
+
+void QcwKeysPreferencesPagePrivate::exportCsv()
+{
+    const auto filename = QFileDialog::getSaveFileName(owner, QcwKeysPreferencesPage::tr("Export Keys"),
+                                                       QDir::homePath() + QStringLiteral("/keys.csv"),
+                                                       QcwKeysPreferencesPage::tr("CSV Files (*.csv);;All Files (*)"));
+    if (filename.isEmpty())
+    {
+        return;
+    }
+
+    if (!owner->exportToCsv(filename))
+    {
+        QMessageBox::warning(owner, QcwKeysPreferencesPage::tr("Export Keys Failed"),
+                             QcwKeysPreferencesPage::tr("Could not write the file."));
+    }
+}
+
 void QcwKeysPreferencesPagePrivate::setOwnChange(bool own)
 {
     ownChange = own;
 }
 
 // -----------------------------------------------------------------------------
+
+bool QcwKeysFilter::isEmpty() const
+{
+    return commandText.isEmpty() && bindingText.isEmpty() && contextIds.isEmpty() && categories.isEmpty() &&
+           includeUnbound && !onlyConflicts && !onlyUserModified;
+}
 
 QcwKeysPreferencesPage::QcwKeysPreferencesPage(QWidget* parent) :
     QcwPreferencesPage { parent }, impl { new QcwKeysPreferencesPagePrivate { this } }
@@ -1060,8 +1445,85 @@ bool QcwKeysPreferencesPage::matchesFilter(const QString& filterText) const
     return false;
 }
 
+QcwKeysFilter QcwKeysPreferencesPage::filter() const
+{
+    return impl->advancedFilter;
+}
+
+void QcwKeysPreferencesPage::setFilter(const QcwKeysFilter& filter)
+{
+    impl->advancedFilter = filter;
+    impl->proxy->setFilter(filter);
+    if (impl->proxy->rowCount() > 0)
+    {
+        impl->tableView->setCurrentIndex(impl->proxy->index(0, 0));
+    }
+    else
+    {
+        impl->clearDetail();
+    }
+}
+
+bool QcwKeysPreferencesPage::exportToCsv(const QString& filename) const
+{
+    QFile file { filename };
+    if (!file.open(QIODevice::WriteOnly | QIODevice::Truncate | QIODevice::Text))
+    {
+        return false;
+    }
+
+    QString schemeName = shortcutRegistry->activeScheme();
+    for (const auto& scheme : shortcutRegistry->schemes())
+    {
+        if (scheme.id == shortcutRegistry->activeScheme())
+        {
+            schemeName = scheme.name;
+            break;
+        }
+    }
+
+    const auto quote = [](const QString& text)
+    {
+        QString escaped = text;
+        escaped.replace(QLatin1Char('"'), QStringLiteral(""
+                                                         ""));
+        return QLatin1Char('"') + escaped + QLatin1Char('"');
+    };
+
+    QTextStream stream { &file };
+    stream.setEncoding(QStringConverter::Utf8);
+    stream << QChar(0xFEFF);
+    stream << quote(QcwKeysPreferencesPage::tr("Command")) << QLatin1Char(',')
+           << quote(QcwKeysPreferencesPage::tr("Command ID")) << QLatin1Char(',')
+           << quote(QcwKeysPreferencesPage::tr("Binding")) << QLatin1Char(',')
+           << quote(QcwKeysPreferencesPage::tr("When")) << QLatin1Char(',')
+           << quote(QcwKeysPreferencesPage::tr("Category")) << QLatin1Char(',')
+           << quote(QcwKeysPreferencesPage::tr("Scheme")) << QLatin1Char(',')
+           << quote(QcwKeysPreferencesPage::tr("User")) << QLatin1Char(',')
+           << quote(QcwKeysPreferencesPage::tr("Conflict")) << QLatin1Char('\n');
+
+    for (const auto& row : impl->model->rows())
+    {
+        const auto binding = row.sequence.isEmpty() ? QString() : row.sequence.toString(QKeySequence::NativeText);
+        const auto category = row.category.isEmpty() ? QcwKeysPreferencesPage::tr("Application") : row.category;
+        stream << quote(row.label.isEmpty() ? row.commandId : row.label) << QLatin1Char(',') << quote(row.commandId)
+               << QLatin1Char(',') << quote(binding) << QLatin1Char(',')
+               << quote(shortcutRegistry->contextLabel(row.contextId)) << QLatin1Char(',') << quote(category)
+               << QLatin1Char(',') << quote(schemeName) << QLatin1Char(',')
+               << quote(row.userDefined ? QStringLiteral("U") : QString()) << QLatin1Char(',')
+               << quote(row.conflict ? QStringLiteral("C") : QString()) << QLatin1Char('\n');
+    }
+
+    return true;
+}
+
 void QcwKeysPreferencesPage::restoreDefaults()
 {
+    if (shortcutRegistry->isPluginScheme(shortcutRegistry->activeScheme()))
+    {
+        return;
+    }
+
     if (QMessageBox::question(this, tr("Restore Keys"), tr("Remove every user binding in the active scheme?")) !=
         QMessageBox::Yes)
     {
@@ -1078,7 +1540,14 @@ void QcwKeysPreferencesPage::loadSettings()
 {
     impl->setOwnChange(true);
     shortcutRegistry->reload();
+    keyAssist->reload();
     impl->setOwnChange(false);
+
+    const QSignalBlocker keyboardBlocker { impl->keyAssistKeyboard };
+    const QSignalBlocker mouseBlocker { impl->keyAssistMouse };
+    impl->keyAssistKeyboard->setChecked(keyAssist->keyboardEnabled());
+    impl->keyAssistMouse->setChecked(keyAssist->mouseEnabled());
+
     impl->populateSchemes();
     impl->populateContexts();
     impl->rebuild();

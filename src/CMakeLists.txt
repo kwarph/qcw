@@ -68,6 +68,7 @@ target_sources(${TARGET}
         workbench/QcwContributionSorter.cpp
         workbench/QcwIdUtils.cpp
         workbench/QcwKeysPreferencesPage.cpp
+        workbench/QcwKeyAssist.cpp
         workbench/QcwLambdaCommandHandler.cpp
         workbench/QcwNotificationPreferencesPage.cpp
         workbench/QcwPerspective.cpp
@@ -170,6 +171,7 @@ target_sources(${TARGET}
             workbench/QcwContributionSorter.h
             workbench/QcwIdUtils.h
             workbench/QcwKeysPreferencesPage.h
+            workbench/QcwKeyAssist.h
             workbench/QcwLambdaCommandHandler.h
             workbench/QcwNotificationPreferencesPage.h
             workbench/QcwPerspective.h

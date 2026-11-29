@@ -21,6 +21,7 @@
 #include "QcwSerializeUtils.h"
 #include "QcwTabPaneManager.h"
 #include "QcwCommandPalette.h"
+#include "QcwKeyAssist.h"
 #include "QcwActionSetRegistry.h"
 #include "QcwCommandRegistry.h"
 #include "QcwShortcutRegistry.h"
@@ -815,6 +816,7 @@ void QcwWindow::setCurrentPerspective(int perspectiveId)
     impl->currentPerspective = perspective;
 
     perspective->activateFolder(perspective->currentFolder());
+    impl->syncCommandShortcuts();
 
     const QStringList newSets = perspective->visibleActionSetIds();
     if (oldSets != newSets)
@@ -1165,6 +1167,20 @@ bool QcwWindow::executeCommand(const QString& commandId, const QVariantMap& para
         if (auto* action = impl->commandQactions.value(commandId, nullptr))
         {
             handler->setChecked(action->isChecked());
+        }
+    }
+
+    if (info)
+    {
+        auto* action = impl->commandQactions.value(commandId, nullptr);
+        if (!action)
+        {
+            action = commandAction(commandId);
+        }
+        if (action)
+        {
+            keyAssist->showFor(info->label.isEmpty() ? commandId : info->label, info->description, action->shortcuts(),
+                               this);
         }
     }
 
@@ -2189,6 +2205,7 @@ void QcwWindowPrivate::connectPerspective(QcwPerspective* perspective)
         if (owner->currentPerspective() == perspective)
         {
             rebuildTargets();
+            syncCommandShortcuts();
         }
     });
 
@@ -2309,6 +2326,20 @@ QStringList QcwWindowPrivate::activeShortcutContexts() const
             contexts.append(QcwShortcutRegistry::viewContextId(view->type()));
         }
     }
+
+    // Action sets are the second axis: a contribution set visible in the current perspective
+    // activates actionSet:<id> independently of the view type.
+    if (auto* perspective = owner->currentPerspective())
+    {
+        for (const auto& actionSetId : perspective->visibleActionSetIds())
+        {
+            if (!actionSetId.isEmpty())
+            {
+                contexts.append(QcwShortcutRegistry::actionSetContextId(actionSetId));
+            }
+        }
+    }
+
     return contexts;
 }
 

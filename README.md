@@ -7,7 +7,7 @@ tab folders that dock, float and minimize, and plugins that contribute views and
 application starts from a working shell and adds its own features as plugins.
 
 - C++17, Qt 6.10+ (Widgets, Svg), CMake 3.23+
-- Library target `qcommonworkbench`, version 2.5.0
+- Library target `qcommonworkbench`, version 2.6.0
 - Docking widgets come from the companion **qcw-docking** library (`QCWDOCK::qcwdocking`), bundled as a git submodule
 - BSD-3-Clause
 
@@ -147,7 +147,7 @@ tag is that number prefixed with `v`:
 ```cmake
 # Single source of truth for the library version; release tags are v${PROJECT_VERSION}.
 project(qcw
-    VERSION 2.5.0
+    VERSION 2.6.0
     LANGUAGES CXX
 )
 ```
@@ -158,7 +158,7 @@ three digits move like this:
 
 | Change | Version |
 |---|---|
-| A fix — a crash, a wrong result or a demo-only correction that leaves the public headers alone | patch, `2.5.x` |
+| A fix — a crash, a wrong result or a demo-only correction that leaves the public headers alone | patch, `2.6.x` |
 | An addition — a new class, method, signal, command or topic, or a deprecation that keeps the old API working; existing applications and compiled plugins keep working | minor, `2.x.0` |
 | A break — removing or renaming public API, changing a signature, behaviour or ownership contract, raising the minimum Qt version, or changing a plugin interface's vtable or IID | major, `x.0.0` |
 
@@ -179,6 +179,11 @@ three digits move like this:
 > `QcwTableProxyModel` uses `beginFilterChange()` / `endFilterChange()`. The plugin interfaces
 > are unchanged; rebuild dependent code against Qt 6.10. The minimum-Qt change ships as the
 > minor release 2.5.0 for the same pre-adoption reason.
+
+> **2.6.0 compatibility note — scheme inheritance.** `QcwKeyScheme` gains a `parentId` field and
+> `QcwShortcutRegistry` gains plugin-scheme registration, action-set contexts and the Phase 2
+> Keys-page actions; `QcwKeyAssist` is new. Rebuild code that constructs `QcwKeyScheme` or links
+> against the old struct layout. The plugin interfaces themselves are unchanged.
 
 The docking widgets version independently, as **qcw-docking** 2.x. QCW 2.4+ requires a
 qcwdocking 2.x release; the installed `qcwConfig.cmake` asks for one through
@@ -605,9 +610,11 @@ is how a user finds a command whose view is not open.
 
 `QcwCommandInfo::defaultShortcut` is the declared default, not the final binding. **Preferences >
 General > Keys** lists every catalogued command with its active sequences and lets the user
-change, clear, restore or duplicate a binding, switch the `When` context (`Window`, `View` or a
-concrete view type), choose a key scheme, and see the `U` (user override) and `C` (conflict)
-flags. Edits apply to every open window immediately.
+change, clear, restore or duplicate a binding, switch the `When` context (`Window`, `View`, a
+concrete view type or an `actionSet:<id>`), choose a key scheme, and see the `U` (user override)
+and `C` (conflict) flags. `Filters...` narrows the table by command, binding, context, category,
+conflicts or user edits; `Export CSV...` writes a report of the active scheme. Edits apply to every
+open window immediately.
 
 ```cpp
 // A plugin declares a default; the user can override it later in the Keys page.
@@ -615,10 +622,16 @@ info.defaultShortcut = QKeySequence::Open;
 ```
 
 The user layer lives in `QcwShortcutRegistry` and is stored under `general/keys` in
-`QcwSettings`: named schemes, per-context overrides and explicit unbinds. A deeper active context
-wins over an ancestor; a same-depth duplicate is dropped for both commands and reported. The
-resolved list is applied to the window's command `QAction`s, so a command may have more than one
-active sequence and a view-specific binding only answers while that view is current.
+`QcwSettings`: named schemes, per-context overrides, explicit unbinds and scheme inheritance. A
+deeper active context wins over an ancestor; view types and action sets are separate axes, so the
+same key can be bound per view and per debug/build action set; a same-depth duplicate is dropped
+for both commands and reported. Plugins can declare read-only schemes with
+`registerScheme()`; a copied user scheme is a child of its source, so Reset Command falls back to
+the source.
+
+`QcwKeyAssist` optionally shows a small overlay with the command name and its active sequences
+when a command was invoked from the keyboard or the mouse. Both triggers are off by default and
+are edited on the Keys page (`general/keys/keyAssist/keyboard` and `.../mouse`).
 
 `QcwTableView` and `QcwTreeView` context-menu actions are local actions, not commands: an
 application that wants one of them in the Keys page registers a command whose handler runs the

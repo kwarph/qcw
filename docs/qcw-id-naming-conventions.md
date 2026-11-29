@@ -522,6 +522,7 @@ Shortcut contexts are a separate, opaque namespace; they are not command/menu pa
 window
 view
 view:<viewType>
+actionSet:<actionSetId>
 ```
 
 - `window` is the root; `view` is its child; `view:<viewType>` is a child of `view`.
@@ -529,13 +530,16 @@ view:<viewType>
   `view:<viewType>` is part of a single opaque token, not a path separator.
 - A context id must not contain whitespace, control characters or `@` (the settings-key
   separator). Register a view-type context with `QcwShortcutRegistry::viewContextId(type)`.
-- `actionSet:<id>` is reserved for a later multi-axis extension and is not active in Phase 1.
+- `actionSet:<actionSetId>` is a child of `window`; it is active while the current perspective
+  lists that action set, independently of the view type.
 
 **Scheme ids**
 
 - The built-in scheme id is `default` and is reserved.
 - A user scheme id is generated from its display name as `scheme-<slug>`; the numeric suffix keeps
   it unique. The display name is stored separately and can be renamed without moving bindings.
+- A plugin scheme id is chosen by the plugin and must not collide with a user or built-in scheme.
+  Its read-only scheme may name a `parentId`; the inheritance parent is a scheme id, not a path.
 
 **Examples**
 
@@ -543,6 +547,7 @@ view:<viewType>
 window
 view
 view:demo.ProjectView
+actionSet:debug
 scheme-my-keys
 ```
 
