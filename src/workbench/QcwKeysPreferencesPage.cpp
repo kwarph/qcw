@@ -595,6 +595,9 @@ public:
     QAction* copySchemeAction { nullptr };
     QAction* renameSchemeAction { nullptr };
     QAction* deleteSchemeAction { nullptr };
+    QAction* quickFilterAction { nullptr };
+    QAction* advancedFilterAction { nullptr };
+    QAction* clearFiltersAction { nullptr };
     QcwKeysFilter advancedFilter;
     bool updating { false };
     bool rebuilding { false };
@@ -617,7 +620,9 @@ void QcwKeysPreferencesPagePrivate::setupUi()
     schemeLayout->addWidget(schemeCombo, 1);
 
     schemeMenuButton = new QToolButton { owner };
-    schemeMenuButton->setText(QStringLiteral("..."));
+    schemeMenuButton->setObjectName(QStringLiteral("keysSchemeMenuButton"));
+    schemeMenuButton->setText(QcwKeysPreferencesPage::tr("Manage Schemes..."));
+    schemeMenuButton->setToolButtonStyle(Qt::ToolButtonTextOnly);
     schemeMenuButton->setPopupMode(QToolButton::InstantPopup);
     auto* schemeMenu = new QMenu { schemeMenuButton };
     copySchemeAction = schemeMenu->addAction(QcwKeysPreferencesPage::tr("Copy Scheme..."));
@@ -640,14 +645,13 @@ void QcwKeysPreferencesPagePrivate::setupUi()
     tableView->setObjectName(QStringLiteral("keysTable"));
     tableView->setModels(model, proxy, /*sortable=*/false);
 
-    // The Keys page uses the table's model/selection half only; its local table actions would
-    // add an unrelated context menu and local shortcuts.
+    // Keep the table's filter actions available: the Keys page uses the proxy's column filters
+    // and puts the quick/advanced filter commands in the same context menu. The other local
+    // actions would duplicate the command-binding UI or add unrelated table features.
     for (const auto& actionId :
          { QcwTableActionIds::Copy, QcwTableActionIds::ConfigView, QcwTableActionIds::AdjustColumnsWidth,
-           QcwTableActionIds::GotoLine, QcwTableActionIds::FilterByColumn, QcwTableActionIds::ClearFilterOnColumn,
-           QcwTableActionIds::ClearAllFilters, QcwTableActionIds::ExportToCSV,
-           QcwTableActionIds::AdjustColumnWidthByHeader, QcwTableActionIds::FillTableWidth,
-           QcwTableActionIds::ShowLineNumber })
+           QcwTableActionIds::GotoLine, QcwTableActionIds::ExportToCSV, QcwTableActionIds::AdjustColumnWidthByHeader,
+           QcwTableActionIds::FillTableWidth, QcwTableActionIds::ShowLineNumber })
     {
         tableView->setActionState(actionId, qcw::ActionState::Hidden);
     }
@@ -660,51 +664,46 @@ void QcwKeysPreferencesPagePrivate::setupUi()
     tableView->setColumnWidth(4, 60);
     layout->addWidget(tableView, 1);
 
-    auto* detailGroup = new QGroupBox { owner };
-    auto* detailLayout = new QGridLayout { detailGroup };
-    detailLayout->setColumnStretch(1, 1);
+    quickFilterAction = new QAction { QcwKeysPreferencesPage::tr("Quick Filter..."), owner };
+    quickFilterAction->setObjectName(QStringLiteral("keysQuickFilterAction"));
+    advancedFilterAction = new QAction { QcwKeysPreferencesPage::tr("Advanced Filters..."), owner };
+    advancedFilterAction->setObjectName(QStringLiteral("keysAdvancedFilterAction"));
+    clearFiltersAction = new QAction { QcwKeysPreferencesPage::tr("Clear Filters"), owner };
+    clearFiltersAction->setObjectName(QStringLiteral("keysClearFiltersAction"));
+    if (auto* menu = tableView->contextMenu())
+    {
+        menu->addSeparator();
+        menu->addAction(quickFilterAction);
+        menu->addAction(advancedFilterAction);
+        menu->addAction(clearFiltersAction);
+    }
 
-    nameCaption = new QLabel { detailGroup };
-    detailLayout->addWidget(nameCaption, 0, 0);
-    nameLabel = new QLabel { detailGroup };
-    nameLabel->setWordWrap(true);
-    detailLayout->addWidget(nameLabel, 0, 1, 1, 3);
+    QObject::connect(quickFilterAction, &QAction::triggered, owner, [this]
+    {
+        filterEdit->setFocus();
+        filterEdit->selectAll();
+    });
+    QObject::connect(advancedFilterAction, &QAction::triggered, owner, [this]
+    {
+        showFilters();
+    });
+    QObject::connect(clearFiltersAction, &QAction::triggered, owner, [this]
+    {
+        filterEdit->clear();
+        advancedFilter = {};
+        proxy->setFilter({});
+        proxy->clearAllFilters();
+    });
 
-    descriptionCaption = new QLabel { detailGroup };
-    detailLayout->addWidget(descriptionCaption, 1, 0);
-    descriptionLabel = new QLabel { detailGroup };
-    descriptionLabel->setWordWrap(true);
-    detailLayout->addWidget(descriptionLabel, 1, 1, 1, 3);
-
-    bindingCaption = new QLabel { detailGroup };
-    detailLayout->addWidget(bindingCaption, 2, 0);
-    bindingEdit = new QKeySequenceEdit { detailGroup };
-    detailLayout->addWidget(bindingEdit, 2, 1);
-
-    whenCaption = new QLabel { detailGroup };
-    detailLayout->addWidget(whenCaption, 2, 2);
-    contextCombo = new QComboBox { detailGroup };
-    contextCombo->setObjectName(QStringLiteral("keysContextCombo"));
-    detailLayout->addWidget(contextCombo, 2, 3);
-
-    conflictsCaption = new QLabel { detailGroup };
-    detailLayout->addWidget(conflictsCaption, 3, 0);
-    conflictsTable = new QTableWidget { 0, 2, detailGroup };
-    conflictsTable->setHorizontalHeaderLabels(
-        { QcwKeysPreferencesPage::tr("Command"), QcwKeysPreferencesPage::tr("When") });
-    conflictsTable->horizontalHeader()->setStretchLastSection(true);
-    conflictsTable->verticalHeader()->setVisible(false);
-    conflictsTable->setEditTriggers(QAbstractItemView::NoEditTriggers);
-    conflictsTable->setSelectionMode(QAbstractItemView::NoSelection);
-    detailLayout->addWidget(conflictsTable, 4, 0, 1, 4);
-
+    // The command buttons belong to the table, not to the detail form.
     auto* buttonLayout = new QHBoxLayout;
-    addButton = new QPushButton { QcwKeysPreferencesPage::tr("Copy Command"), detailGroup };
-    unbindButton = new QPushButton { QcwKeysPreferencesPage::tr("Unbind Command"), detailGroup };
-    restoreButton = new QPushButton { QcwKeysPreferencesPage::tr("Restore Command"), detailGroup };
-    filtersButton = new QPushButton { QcwKeysPreferencesPage::tr("Filters..."), detailGroup };
+    addButton = new QPushButton { QcwKeysPreferencesPage::tr("Copy Command"), owner };
+    addButton->setObjectName(QStringLiteral("keysCopyCommandButton"));
+    unbindButton = new QPushButton { QcwKeysPreferencesPage::tr("Unbind Command"), owner };
+    restoreButton = new QPushButton { QcwKeysPreferencesPage::tr("Restore Command"), owner };
+    filtersButton = new QPushButton { QcwKeysPreferencesPage::tr("Filters..."), owner };
     filtersButton->setObjectName(QStringLiteral("keysFiltersButton"));
-    exportButton = new QPushButton { QcwKeysPreferencesPage::tr("Export CSV..."), detailGroup };
+    exportButton = new QPushButton { QcwKeysPreferencesPage::tr("Export CSV..."), owner };
     exportButton->setObjectName(QStringLiteral("keysExportButton"));
     buttonLayout->addWidget(addButton);
     buttonLayout->addWidget(unbindButton);
@@ -712,9 +711,53 @@ void QcwKeysPreferencesPagePrivate::setupUi()
     buttonLayout->addStretch(1);
     buttonLayout->addWidget(filtersButton);
     buttonLayout->addWidget(exportButton);
-    detailLayout->addLayout(buttonLayout, 5, 0, 1, 4);
+    layout->addLayout(buttonLayout);
 
-    layout->addWidget(detailGroup);
+    auto* detailWidget = new QWidget { owner };
+    auto* detailLayout = new QHBoxLayout { detailWidget };
+    detailLayout->setContentsMargins(0, 0, 0, 0);
+    auto* formLayout = new QFormLayout;
+    formLayout->setFieldGrowthPolicy(QFormLayout::AllNonFixedFieldsGrow);
+
+    nameCaption = new QLabel { detailWidget };
+    nameLabel = new QLabel { detailWidget };
+    nameLabel->setObjectName(QStringLiteral("keysNameLabel"));
+    nameLabel->setWordWrap(true);
+    formLayout->addRow(nameCaption, nameLabel);
+
+    descriptionCaption = new QLabel { detailWidget };
+    descriptionLabel = new QLabel { detailWidget };
+    descriptionLabel->setWordWrap(true);
+    formLayout->addRow(descriptionCaption, descriptionLabel);
+
+    bindingCaption = new QLabel { detailWidget };
+    bindingEdit = new QKeySequenceEdit { detailWidget };
+    bindingEdit->setObjectName(QStringLiteral("keysBindingEdit"));
+    formLayout->addRow(bindingCaption, bindingEdit);
+
+    whenCaption = new QLabel { detailWidget };
+    contextCombo = new QComboBox { detailWidget };
+    contextCombo->setObjectName(QStringLiteral("keysContextCombo"));
+    formLayout->addRow(whenCaption, contextCombo);
+
+    auto* conflictsLayout = new QVBoxLayout;
+    conflictsCaption = new QLabel { detailWidget };
+    conflictsLayout->addWidget(conflictsCaption);
+    conflictsTable = new QTableWidget { 0, 2, detailWidget };
+    conflictsTable->setObjectName(QStringLiteral("keysConflictsTable"));
+    conflictsTable->setHorizontalHeaderLabels(
+        { QcwKeysPreferencesPage::tr("Command"), QcwKeysPreferencesPage::tr("When") });
+    conflictsTable->horizontalHeader()->setStretchLastSection(true);
+    conflictsTable->verticalHeader()->setVisible(false);
+    conflictsTable->setEditTriggers(QAbstractItemView::NoEditTriggers);
+    conflictsTable->setSelectionMode(QAbstractItemView::NoSelection);
+    conflictsTable->setMinimumWidth(280);
+    conflictsTable->setMinimumHeight(110);
+    conflictsLayout->addWidget(conflictsTable, 1);
+
+    detailLayout->addLayout(formLayout, 3);
+    detailLayout->addLayout(conflictsLayout, 2);
+    layout->addWidget(detailWidget);
 
     keyAssistGroup = new QGroupBox { owner };
     auto* keyAssistLayout = new QVBoxLayout { keyAssistGroup };
@@ -876,6 +919,7 @@ void QcwKeysPreferencesPagePrivate::retranslateUi()
     bindingCaption->setText(QcwKeysPreferencesPage::tr("Binding:"));
     whenCaption->setText(QcwKeysPreferencesPage::tr("When:"));
     conflictsCaption->setText(QcwKeysPreferencesPage::tr("Conflicts:"));
+    schemeMenuButton->setText(QcwKeysPreferencesPage::tr("Manage Schemes..."));
     schemeMenuButton->setToolTip(QcwKeysPreferencesPage::tr("Manage key schemes"));
     filterEdit->setPlaceholderText(QcwKeysPreferencesPage::tr("Filter commands..."));
     addButton->setText(QcwKeysPreferencesPage::tr("Copy Command"));
@@ -889,6 +933,9 @@ void QcwKeysPreferencesPagePrivate::retranslateUi()
     copySchemeAction->setText(QcwKeysPreferencesPage::tr("Copy Scheme..."));
     renameSchemeAction->setText(QcwKeysPreferencesPage::tr("Rename Scheme..."));
     deleteSchemeAction->setText(QcwKeysPreferencesPage::tr("Delete Scheme..."));
+    quickFilterAction->setText(QcwKeysPreferencesPage::tr("Quick Filter..."));
+    advancedFilterAction->setText(QcwKeysPreferencesPage::tr("Advanced Filters..."));
+    clearFiltersAction->setText(QcwKeysPreferencesPage::tr("Clear Filters"));
     conflictsTable->setHorizontalHeaderLabels(
         { QcwKeysPreferencesPage::tr("Command"), QcwKeysPreferencesPage::tr("When") });
     model->retranslate();
@@ -1424,7 +1471,7 @@ QcwKeysPreferencesPage::~QcwKeysPreferencesPage()
 
 QString QcwKeysPreferencesPage::settingsGroup() const
 {
-    return QStringLiteral("general/keys");
+    return QStringLiteral("keys");
 }
 
 QString QcwKeysPreferencesPage::name() const

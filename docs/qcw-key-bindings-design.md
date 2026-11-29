@@ -437,7 +437,8 @@ scheme emits `schemesChanged()` and `shortcutsChanged()` after switching to `def
 
 ### 5.1 Layout
 
-All data lives below the `general/keys` group, which is also the Keys page's `settingsGroup()`:
+All data lives below the `general/keys` store group. The page itself is registered under the
+top-level `keys` group, so moving it out of the General branch does not move existing bindings:
 
 ```ini
 [general/keys]
@@ -652,20 +653,20 @@ page is being edited. No live signal connection is needed.
 
 New class `QcwKeysPreferencesPage` in `src/workbench/`:
 
-- `settingsGroup()` → `"general/keys"`
+- `settingsGroup()` → `"keys"` (the tree/registration identity; storage stays under `general/keys`)
 - `name()` → translated `"Keys"`
 - registered by `QcwWorkbench::registerPreferencesPages()` by default, after the Appearance and
   Notifications pages; an override that calls the base gets it, an override that replaces the
   base can leave it out.
 - The page is process-wide and uses `QcwSettings::get()`, not `QcwPreferencesPage::settings()`.
 
-The preferences tree creates the missing `General` parent automatically, so the page appears as
-**General > Keys**, matching the Eclipse reference.
+The page is registered as a top-level **Keys** page, next to Appearance; it does not create a
+`General` parent. This deviates from the Eclipse reference deliberately.
 
 ### 7.2 Layout
 
 ```
-Scheme: [Default ▼] [⚙]
+Scheme: [Default ▼] [Manage Schemes... ▼]
 
 [ type filter text                                      ]
 
@@ -679,17 +680,19 @@ Scheme: [Default ▼] [⚙]
 
 [Copy Command] [Unbind Command] [Restore Command]     [Filters...] [Export CSV...]
 
-Name:         Rename...
-Description:  Rename the selected item
-Binding:      [ F2                    ] [×]
-When:         [ Project View ▼ ]
-Conflicts:
-┌ Command       │ When          ┐
-│ ...           │ ...           │
-└───────────────────────────────┘
+Name:         Rename...                         Conflicts:
+Description:  Rename the selected item          ┌ Command       │ When          ┐
+Binding:      [ F2                    ]         │ ...           │ ...           │
+When:         [ Project View ▼        ]         └───────────────────────────────┘
+
+[ ] Show key assist for keyboard commands
+[ ] Show key assist for mouse commands
 ```
 
 `Filters...` opens the advanced filter dialog; `Export CSV...` writes the active scheme's report.
+The table's context menu carries the built-in column filters plus **Quick Filter...**,
+**Advanced Filters...** and **Clear Filters**. The command buttons sit below the table, and the
+Conflicts table is beside the detail fields so the page uses the horizontal space.
 
 ### 7.3 Table model
 
@@ -908,7 +911,7 @@ Deliverables:
 Acceptance criteria:
 
 - With no user data, every command behaves exactly as before.
-- A user can open **General > Keys**, see every catalogued command, change, clear, restore and
+- A user can open **Keys**, see every catalogued command, change, clear, restore and
   duplicate a binding, switch the `When` context, and see `U`/`C` flags and conflicts.
 - Changes reach every open window immediately.
 - Bindings survive a restart and a language change.

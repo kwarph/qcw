@@ -1291,12 +1291,12 @@
         <message>
             <location line="+7" />
             <location line="+323" />
-            <location line="+988" />
+            <location line="+1037" />
             <source>Application</source>
             <translation>应用程序</translation>
         </message>
         <message>
-            <location line="-1296" />
+            <location line="-1345" />
             <source>Include unbound commands</source>
             <translation>包含未绑定命令</translation>
         </message>
@@ -1311,76 +1311,100 @@
             <translation>仅用户修改项</translation>
         </message>
         <message>
-            <location line="+405" />
-            <location line="+266" />
+            <location line="+410" />
+            <location line="+307" />
             <source>Copy Scheme...</source>
             <translation>复制方案...</translation>
         </message>
         <message>
-            <location line="-265" />
-            <location line="+266" />
+            <location line="-306" />
+            <location line="+307" />
             <source>Rename Scheme...</source>
             <translation>重命名方案...</translation>
         </message>
         <message>
-            <location line="-265" />
-            <location line="+266" />
+            <location line="-306" />
+            <location line="+307" />
             <source>Delete Scheme...</source>
             <translation>删除方案...</translation>
         </message>
         <message>
-            <location line="-257" />
-            <location line="+246" />
+            <location line="-298" />
+            <location line="+287" />
             <source>Filter commands...</source>
             <translation>过滤命令...</translation>
         </message>
         <message>
-            <location line="-186" />
-            <location line="+199" />
+            <location line="-175" />
+            <location line="+191" />
             <location line="+603" />
             <source>Command</source>
             <translation>命令</translation>
         </message>
         <message>
-            <location line="-802" />
-            <location line="+199" />
+            <location line="-794" />
+            <location line="+191" />
             <location line="+606" />
             <source>When</source>
             <translation>生效范围</translation>
         </message>
         <message>
-            <location line="-797" />
-            <location line="+179" />
-            <location line="+344" />
+            <location line="-848" />
+            <location line="+227" />
+            <location line="+347" />
             <source>Copy Command</source>
             <translation>复制命令</translation>
         </message>
         <message>
-            <location line="-522" />
-            <location line="+179" />
+            <location line="-650" />
+            <location line="+300" />
+            <source>Manage Schemes...</source>
+            <translation>管理方案...</translation>
+        </message>
+        <message>
+            <location line="-257" />
+            <location line="+271" />
+            <source>Quick Filter...</source>
+            <translation>快速过滤...</translation>
+        </message>
+        <message>
+            <location line="-269" />
+            <location line="+270" />
+            <source>Advanced Filters...</source>
+            <translation>高级过滤...</translation>
+        </message>
+        <message>
+            <location line="-268" />
+            <location line="+269" />
+            <source>Clear Filters</source>
+            <translation>清除过滤</translation>
+        </message>
+        <message>
+            <location line="-238" />
+            <location line="+226" />
             <source>Unbind Command</source>
             <translation>解除绑定</translation>
         </message>
         <message>
-            <location line="-178" />
-            <location line="+179" />
+            <location line="-225" />
+            <location line="+226" />
             <source>Restore Command</source>
             <translation>恢复命令</translation>
         </message>
         <message>
-            <location line="-178" />
-            <location line="+179" />
+            <location line="-225" />
+            <location line="+226" />
             <source>Filters...</source>
             <translation>过滤...</translation>
         </message>
         <message>
-            <location line="-177" />
-            <location line="+178" />
+            <location line="-224" />
+            <location line="+225" />
             <source>Export CSV...</source>
             <translation>导出 CSV...</translation>
         </message>
         <message>
-            <location line="-12" />
+            <location line="-13" />
             <source>Scheme:</source>
             <translation>方案：</translation>
         </message>
@@ -1410,7 +1434,7 @@
             <translation>冲突：</translation>
         </message>
         <message>
-            <location line="+1" />
+            <location line="+2" />
             <source>Manage key schemes</source>
             <translation>管理按键方案</translation>
         </message>
@@ -1430,7 +1454,7 @@
             <translation>鼠标命令显示快捷键提示</translation>
         </message>
         <message>
-            <location line="+267" />
+            <location line="+270" />
             <location line="+54" />
             <location line="+33" />
             <source>Shortcut Conflict</source>
@@ -1558,7 +1582,7 @@
     <context>
         <name>QcwKeysTableModel</name>
         <message>
-            <location line="-1213" />
+            <location line="-1262" />
             <source>Command</source>
             <translation>命令</translation>
         </message>
@@ -1863,7 +1887,7 @@ Link: %2</source>
     <context>
         <name>QcwOpenPerspectiveDialog</name>
         <message>
-            <location filename="../src/workbench/QcwWindow.cpp" line="+3635" />
+            <location filename="../src/workbench/QcwWindow.cpp" line="+3634" />
             <source>Open Perspective</source>
             <translation>打开透视图</translation>
         </message>

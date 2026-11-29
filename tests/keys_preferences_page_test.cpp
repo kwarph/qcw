@@ -11,13 +11,18 @@
 #include "QcwShortcutRegistry.h"
 #include "QcwTableView.h"
 
+#include <QAction>
 #include <QApplication>
 #include <QCheckBox>
 #include <QComboBox>
 #include <QDialog>
 #include <QFile>
 #include <QKeySequenceEdit>
+#include <QLabel>
 #include <QLineEdit>
+#include <QMenu>
+#include <QTableWidget>
+#include <QToolButton>
 #include <QPushButton>
 #include <QSettings>
 #include <QTimer>
@@ -98,7 +103,7 @@ int main(int argc, char* argv[])
     page.loadSettings();
     settle();
 
-    check(page.settingsGroup() == QStringLiteral("general/keys"), "the page owns the general/keys group");
+    check(page.settingsGroup() == QStringLiteral("keys"), "the page is a top-level keys group");
     check(page.name() == QStringLiteral("Keys"), "the page is named Keys");
 
     auto* table = page.findChild<QcwTableView*>(QStringLiteral("keysTable"));
@@ -107,6 +112,25 @@ int main(int argc, char* argv[])
     {
         return 1;
     }
+
+    page.resize(1100, 800);
+    page.show();
+    settle();
+    auto* schemeMenu = page.findChild<QToolButton*>(QStringLiteral("keysSchemeMenuButton"));
+    check(schemeMenu && !schemeMenu->text().isEmpty() && schemeMenu->text() != QStringLiteral("..."),
+          "the scheme menu button carries a text label");
+    auto* nameLabel = page.findChild<QLabel*>(QStringLiteral("keysNameLabel"));
+    auto* conflictsTable = page.findChild<QTableWidget*>(QStringLiteral("keysConflictsTable"));
+    check(nameLabel && conflictsTable && conflictsTable->x() > nameLabel->x(),
+          "the Conflicts table sits to the right of the detail fields");
+    auto* bindingField = page.findChild<QKeySequenceEdit*>(QStringLiteral("keysBindingEdit"));
+    auto* whenField = page.findChild<QComboBox*>(QStringLiteral("keysContextCombo"));
+    check(bindingField && whenField &&
+              whenField->mapTo(&page, QPoint(0, 0)).y() > bindingField->mapTo(&page, QPoint(0, 0)).y(),
+          "When sits below Binding, matching the Eclipse detail layout");
+    auto* copyCommand = page.findChild<QPushButton*>(QStringLiteral("keysCopyCommandButton"));
+    check(copyCommand && table->mapTo(&page, QPoint(0, 0)).y() < copyCommand->mapTo(&page, QPoint(0, 0)).y(),
+          "the command buttons sit below the table");
 
     check(table->model() && table->model()->rowCount() >= 2, "the table lists the catalogued commands");
     check(page.matchesFilter(QStringLiteral("Keys Save")), "matchesFilter finds a command by label");
@@ -119,6 +143,13 @@ int main(int argc, char* argv[])
 
     filter->clear();
     settle();
+
+    auto* advancedFilterAction = page.findChild<QAction*>(QStringLiteral("keysAdvancedFilterAction"));
+    check(advancedFilterAction && table->contextMenu() &&
+              table->contextMenu()->actions().contains(advancedFilterAction),
+          "the advanced filter is in the table context menu");
+    auto* columnFilter = table->action(QcwTableActionIds::FilterByColumn);
+    check(columnFilter && columnFilter->isVisible(), "the table's column filter action is enabled");
 
     auto* contextCombo = page.findChild<QComboBox*>(QStringLiteral("keysContextCombo"));
     check(contextCombo && contextCombo->findData(QStringLiteral("actionSet:debug")) >= 0,

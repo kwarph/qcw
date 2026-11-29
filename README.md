@@ -7,7 +7,7 @@ tab folders that dock, float and minimize, and plugins that contribute views and
 application starts from a working shell and adds its own features as plugins.
 
 - C++17, Qt 6.10+ (Widgets, Svg), CMake 3.23+
-- Library target `qcommonworkbench`, version 2.6.0
+- Library target `qcommonworkbench`, version 2.6.1
 - Docking widgets come from the companion **qcw-docking** library (`QCWDOCK::qcwdocking`), bundled as a git submodule
 - BSD-3-Clause
 
@@ -147,7 +147,7 @@ tag is that number prefixed with `v`:
 ```cmake
 # Single source of truth for the library version; release tags are v${PROJECT_VERSION}.
 project(qcw
-    VERSION 2.6.0
+    VERSION 2.6.1
     LANGUAGES CXX
 )
 ```
@@ -609,7 +609,7 @@ is how a user finds a command whose view is not open.
 ### Key bindings
 
 `QcwCommandInfo::defaultShortcut` is the declared default, not the final binding. **Preferences >
-General > Keys** lists every catalogued command with its active sequences and lets the user
+Keys** lists every catalogued command with its active sequences and lets the user
 change, clear, restore or duplicate a binding, switch the `When` context (`Window`, `View`, a
 concrete view type or an `actionSet:<id>`), choose a key scheme, and see the `U` (user override)
 and `C` (conflict) flags. `Filters...` narrows the table by command, binding, context, category,

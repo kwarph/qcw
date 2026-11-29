@@ -198,8 +198,8 @@ handler: whether a command can run is still the handler's answer.
 - `QcwTableView` and `QcwTreeView` actions are **not** commands. They are local actions, and an
   application that wants one of them in the Keys page registers a command whose handler calls
   the widget action. The widget does not include the shortcut registry.
-- The Keys page is `QcwKeysPreferencesPage`, group `general/keys`, and uses `QcwTableView` for its
-  table. It is process-wide and ignores a project-scoped preferences provider, like the
+- The Keys page is `QcwKeysPreferencesPage`, registered under the top-level `keys` group (its
+  data stays under `general/keys`), and uses `QcwTableView` for its table. It is process-wide and ignores a project-scoped preferences provider, like the
   Appearance page. Its advanced filter is session state; the CSV export is a report only.
 - `QcwKeyAssist` owns the small overlay and installs an application event filter to remember the
   last input source. It is not a registry: do not add it to the "Copies" ownership model.

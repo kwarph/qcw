@@ -49,7 +49,7 @@ struct QCW_EXPORT QcwKeysFilter
 
 /**
  * @class QcwKeysPreferencesPage
- * @brief The General > Keys page: command bindings, schemes, contexts and conflicts.
+ * @brief The top-level Keys page: command bindings, schemes, contexts and conflicts.
  *
  * @details The page lists every catalogued command's effective bindings, grouped into rows by
  * context. It edits the active scheme through @c QcwShortcutRegistry: changing a Binding field
@@ -57,8 +57,11 @@ struct QCW_EXPORT QcwKeysFilter
  * Restore Command removes every override of the command, and the scheme selector switches or
  * copies a scheme. Changes apply immediately to every open window; there is no Apply step.
  *
- * The table is a @c QcwTableView with its standard context-menu actions hidden; the Keys page
- * only uses its model/proxy/selection half. Widget-local actions — the actions of a
+ * The page is registered under the top-level @c keys group; the bindings themselves stay in
+ * the @c general/keys store owned by @c QcwShortcutRegistry, so moving the page out of the
+ * General branch does not move existing settings. The table is a @c QcwTableView with its
+ * filter actions enabled and the unrelated standard actions hidden; the quick and advanced
+ * filter commands are also in its context menu. Widget-local actions — the actions of a
  * @c QcwTableView or @c QcwTreeView, for example — are not commands and are not listed here.
  * An application that wants one of them in this page maps it to a command itself.
  *
