@@ -4,6 +4,7 @@
 // Checks the plain QcwTreeView: model wiring, filter bar, standard actions, action-state
 // overrides, the filter-handler hook and the expansion-state round-trip.
 
+#include "QcwFixedRowHeightItemDelegate.h"
 #include "QcwTreeProxyModel.h"
 #include "QcwTreeView.h"
 
@@ -12,6 +13,7 @@
 #include <QLineEdit>
 #include <QMenu>
 #include <QStandardItemModel>
+#include <QStyleOptionViewItem>
 #include <QVariantList>
 
 #include <cstdio>
@@ -70,6 +72,23 @@ int main(int argc, char* argv[])
     check(view.model() == &proxy, "the view installs the proxy");
     check(view.sourceModel() == model, "the source model is exposed");
     check(view.proxyModel() == &proxy, "the proxy is exposed");
+
+    // Appearance contract: the same row height, icon size and indentation as the table view, so
+    // every tree in the application lines up without each consumer repeating the settings.
+    check(view.indentation() == QcwTreeView::Indentation, "the tree indents one level by Indentation",
+          QString::number(view.indentation()));
+    check(view.iconSize() == QSize(QcwFixedRowHeightItemDelegate::IconSize, QcwFixedRowHeightItemDelegate::IconSize),
+          "the icon size is IconSize", QStringLiteral("%1x%2").arg(view.iconSize().width()).arg(view.iconSize().height()));
+    check(view.uniformRowHeights(), "the rows are laid out with a uniform height");
+    const auto* delegate = dynamic_cast<const QcwFixedRowHeightItemDelegate*>(view.itemDelegate());
+    check(delegate != nullptr, "the tree installs the fixed-row-height delegate");
+    if (delegate)
+    {
+        QStyleOptionViewItem option;
+        const QModelIndex root = proxy.index(0, 0);
+        check(delegate->sizeHint(option, root).height() == QcwFixedRowHeightItemDelegate::RowHeight,
+              "a row is RowHeight tall");
+    }
     check(view.filterEdit() != nullptr && view.filterEdit()->objectName() == QStringLiteral("filterEdit"),
           "the filter edit keeps its object name");
 

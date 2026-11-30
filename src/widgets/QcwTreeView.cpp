@@ -3,6 +3,7 @@
 
 #include "QcwTreeView.h"
 
+#include "QcwFixedRowHeightItemDelegate.h"
 #include "QcwOverlayScrollBarUtils.h"
 #include "QcwThemeIcons.h"
 #include "QcwTreeProxyModel.h"
@@ -74,6 +75,14 @@ void QcwTreeViewPrivate::setupUi()
     owner->setWordWrap(false);
     owner->setFocusPolicy(Qt::StrongFocus);
     owner->setSortingEnabled(sortable);
+
+    // A tree has no vertical header, so the row height comes from the delegate. Applying it here
+    // keeps the tree's rows the same height as a QcwTableView's; an application that needs a
+    // taller row installs its own delegate, which is expected to keep RowHeight.
+    owner->setItemDelegate(new QcwFixedRowHeightItemDelegate { owner });
+    owner->setIconSize(QSize(QcwFixedRowHeightItemDelegate::IconSize, QcwFixedRowHeightItemDelegate::IconSize));
+    owner->setUniformRowHeights(true);
+    owner->setIndentation(QcwTreeView::Indentation);
 
     filterBar = new QWidget { owner };
     filterBar->setObjectName(QStringLiteral("filterBar"));

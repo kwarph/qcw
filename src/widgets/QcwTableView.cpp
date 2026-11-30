@@ -393,6 +393,7 @@ void QcwTableViewPrivate::setupUi()
     owner->setSelectionMode(QAbstractItemView::ExtendedSelection);
     owner->setSelectionBehavior(QAbstractItemView::SelectItems);
     owner->setWordWrap(false);
+    owner->setIconSize(QSize(QcwFixedRowHeightItemDelegate::IconSize, QcwFixedRowHeightItemDelegate::IconSize));
     owner->setEditTriggers(QAbstractItemView::DoubleClicked);
     owner->horizontalHeader()->setHighlightSections(false);
     owner->verticalHeader()->setVisible(false);

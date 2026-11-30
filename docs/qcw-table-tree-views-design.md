@@ -351,6 +351,10 @@ No tree model moves. gusu's `SuProjectModel`, `SuOutlineModel`, `SuSearchResults
 - `setModels()` wires `QcwTableView::setModel(proxy)`, sets the proxy's source, configures
   selection (`ExtendedSelection`, `SelectItems`), sorting, the fixed row height, hidden vertical
   header default and the context menu. The widget does not reparent or delete either model.
+- The appearance is fixed at construction: the vertical header's default section size is
+  `QcwFixedRowHeightItemDelegate::RowHeight` (26) and the icon size is
+  `QcwFixedRowHeightItemDelegate::IconSize` (16). A consumer that wants a different size changes
+  it explicitly; the default is what makes every table in an application line up.
 - The `editable` parameter of the old `SuTableView::setupUi()` is gone; editability is
   `QcwTableModel::setEditable()` before installing the model, or via the model itself.
 - The old `QTableView* view` injection parameter is gone: `QcwTableView` *is* the view.
@@ -377,6 +381,12 @@ No tree model moves. gusu's `SuProjectModel`, `SuOutlineModel`, `SuSearchResults
 - `saveState()` stores `expandedPaths` as `QVariantList<QStringList>` of `DisplayRole` text
   paths, exactly as today; restore expands the matching paths.
 - `excludeRows()` remains protected virtual for gusu's project/outline overrides.
+- Appearance is fixed at construction, matching the table: the constructor installs a
+  `QcwFixedRowHeightItemDelegate` (a tree has no vertical header to set a row height on), sets the
+  icon size to `QcwFixedRowHeightItemDelegate::IconSize` (16), enables uniform row heights and
+  indents the hierarchy by `QcwTreeView::Indentation` (16). A composing view that paints rows
+  itself installs its own delegate, derived from `QcwFixedRowHeightItemDelegate`, after
+  construction; the row height contract then still holds.
 
 ## 8. State formats
 

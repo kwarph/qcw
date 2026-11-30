@@ -4,6 +4,7 @@
 // Checks the plain QcwTableView: model wiring, standard actions, action-state overrides,
 // clipboard copy, CSV export and the column/header state round-trip.
 
+#include "QcwFixedRowHeightItemDelegate.h"
 #include "QcwTableModel.h"
 #include "QcwTableProxyModel.h"
 #include "QcwTableView.h"
@@ -14,6 +15,7 @@
 #include <QClipboard>
 #include <QFile>
 #include <QMenu>
+#include <QHeaderView>
 #include <QStringList>
 #include <QListWidget>
 #include <QTemporaryDir>
@@ -107,6 +109,12 @@ int main(int argc, char* argv[])
     check(view.model() == &proxy, "the view installs the proxy");
     check(view.sourceModel() == &model, "the source model is exposed");
     check(view.proxyModel() == &proxy, "the proxy is exposed");
+
+    // Appearance contract: same row height and icon size as QcwTreeView.
+    check(view.verticalHeader()->defaultSectionSize() == QcwFixedRowHeightItemDelegate::RowHeight,
+          "a row is RowHeight tall");
+    check(view.iconSize() == QSize(QcwFixedRowHeightItemDelegate::IconSize, QcwFixedRowHeightItemDelegate::IconSize),
+          "the icon size is IconSize");
 
     for (const auto& id :
          { QcwTableActionIds::Copy, QcwTableActionIds::ConfigView, QcwTableActionIds::AdjustColumnsWidth,

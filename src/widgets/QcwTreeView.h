@@ -64,13 +64,24 @@ struct QCW_EXPORT QcwTreeActionIds
  * @c saveState() records @c expandedPaths as @c QVariantList of @c QStringList display paths,
  * exactly like the existing gusu tree views.
  *
- * @see QcwTreeProxyModel, QcwActionState
+ * @par Appearance
+ * The rows are fixed-height like a @c QcwTableView's: the constructor installs a
+ * @c QcwFixedRowHeightItemDelegate, sets the icon size to
+ * @c QcwFixedRowHeightItemDelegate::IconSize, enables uniform row heights and indents the
+ * hierarchy by @c Indentation pixels. A composing view that needs its own painting installs a
+ * delegate of its own; that delegate is expected to derive from
+ * @c QcwFixedRowHeightItemDelegate so the row height stays the same across every view.
+ *
+ * @see QcwTreeProxyModel, QcwActionState, QcwFixedRowHeightItemDelegate
  */
 class QCW_EXPORT QcwTreeView : public QTreeView
 {
     Q_OBJECT
 
 public:
+    /// Indentation of one hierarchy level in px; the default every tree view starts with.
+    static constexpr int Indentation = 16;
+
     explicit QcwTreeView(QWidget* parent = nullptr);
     ~QcwTreeView() override;
 
