@@ -2146,7 +2146,7 @@ void QcwWindowPrivate::createPerspectiveToolBar()
     QFrame* line = new QFrame();
     line->setFrameShape(QFrame::VLine);
     line->setFrameShadow(QFrame::Sunken);
-    line->setFixedHeight(26);
+    line->setFixedHeight(20);
     owner->statusBar()->addPermanentWidget(line);
 
     owner->statusBar()->addPermanentWidget(perspectiveToolBar);
