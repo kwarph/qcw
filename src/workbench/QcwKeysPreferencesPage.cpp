@@ -32,6 +32,7 @@
 #include <QKeySequenceEdit>
 #include <QLabel>
 #include <QLineEdit>
+#include <QPlainTextEdit>
 #include <QListWidget>
 #include <QMenu>
 #include <QMessageBox>
@@ -318,9 +319,9 @@ public:
     QcwKeysProxyModel* proxy { nullptr };
     QGroupBox* detailWidget { nullptr };
     QLabel* nameCaption { nullptr };
-    QLabel* nameLabel { nullptr };
+    QPlainTextEdit* nameEdit { nullptr };
     QLabel* descriptionCaption { nullptr };
-    QLabel* descriptionLabel { nullptr };
+    QPlainTextEdit* descriptionEdit { nullptr };
     QLabel* bindingCaption { nullptr };
     QKeySequenceEdit* bindingEdit { nullptr };
     QLabel* whenCaption { nullptr };
@@ -387,6 +388,7 @@ void QcwKeysPreferencesPagePrivate::setupUi()
     tableView->setFrameShape(QFrame::StyledPanel);
     tableView->setFrameShadow(QFrame::Sunken);
     tableView->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
+    tableView->setShowGrid(false);
 
     // Keep the table's filter actions available: the Keys page uses the proxy's column filters
     // and puts the quick-filter commands in the same context menu. The other local actions
@@ -399,12 +401,11 @@ void QcwKeysPreferencesPagePrivate::setupUi()
         tableView->setActionState(actionId, qcw::ActionState::Hidden);
     }
 
-    tableView->horizontalHeader()->setStretchLastSection(false);
+    tableView->horizontalHeader()->setStretchLastSection(true);
     tableView->setColumnWidth(0, 240);
-    tableView->setColumnWidth(1, 120);
+    tableView->setColumnWidth(1, 150);
     tableView->setColumnWidth(2, 120);
-    tableView->setColumnWidth(3, 100);
-    tableView->setColumnWidth(4, 60);
+    tableView->setColumnWidth(3, 160);
     layout->addWidget(tableView, 1);
 
     quickFilterAction = new QAction { QcwKeysPreferencesPage::tr("Quick Filter..."), owner };
@@ -452,18 +453,24 @@ void QcwKeysPreferencesPagePrivate::setupUi()
     detailLayout->setSpacing(9);
 
     auto* formLayout = new QFormLayout;
+    formLayout->setSpacing(6);
     formLayout->setFieldGrowthPolicy(QFormLayout::AllNonFixedFieldsGrow);
 
     nameCaption = new QLabel { detailWidget };
-    nameLabel = new QLabel { detailWidget };
-    nameLabel->setObjectName(QStringLiteral("keysNameLabel"));
-    nameLabel->setWordWrap(true);
-    formLayout->addRow(nameCaption, nameLabel);
+    
+    nameEdit = new QPlainTextEdit { detailWidget };
+    nameEdit->setReadOnly(true);
+    nameEdit->setFixedHeight(50);
+    nameEdit->setObjectName(QStringLiteral("keysNameEdit"));
+    nameEdit->setWordWrapMode(QTextOption::WrapMode::WordWrap);
+    formLayout->addRow(nameCaption, nameEdit);
 
     descriptionCaption = new QLabel { detailWidget };
-    descriptionLabel = new QLabel { detailWidget };
-    descriptionLabel->setWordWrap(true);
-    formLayout->addRow(descriptionCaption, descriptionLabel);
+    descriptionEdit = new QPlainTextEdit { detailWidget };
+    descriptionEdit->setReadOnly(true);
+    descriptionEdit->setFixedHeight(50);
+    descriptionEdit->setWordWrapMode(QTextOption::WrapMode::WordWrap);
+    formLayout->addRow(descriptionCaption, descriptionEdit);
 
     bindingCaption = new QLabel { detailWidget };
     bindingEdit = new QKeySequenceEdit { detailWidget };
@@ -476,6 +483,7 @@ void QcwKeysPreferencesPagePrivate::setupUi()
     formLayout->addRow(whenCaption, contextCombo);
 
     auto* conflictsLayout = new QVBoxLayout;
+    conflictsLayout->setSpacing(6);
 
     conflictsCaption = new QLabel { detailWidget };
     conflictsLayout->addWidget(conflictsCaption);
@@ -488,7 +496,7 @@ void QcwKeysPreferencesPagePrivate::setupUi()
     conflictsTable->setEditTriggers(QAbstractItemView::NoEditTriggers);
     conflictsTable->setSelectionMode(QAbstractItemView::NoSelection);
     conflictsTable->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::MinimumExpanding);
-    conflictsTable->setMaximumHeight(120);
+    conflictsTable->setMaximumHeight(145);
 
     conflictsLayout->addWidget(conflictsTable);
 
@@ -848,9 +856,9 @@ void QcwKeysPreferencesPagePrivate::loadDetail()
 
     updating = true;
 
-    nameLabel->setText(
+    nameEdit->setPlainText(
         QStringLiteral("%1  (%2)").arg(row->label.isEmpty() ? row->commandId : row->label, row->commandId));
-    descriptionLabel->setText(row->description);
+    descriptionEdit->setPlainText(row->description);
     bindingEdit->setKeySequence(row->sequence);
     const bool editable = !shortcutRegistry->isPluginScheme(shortcutRegistry->activeScheme());
     bindingEdit->setEnabled(editable);
@@ -884,8 +892,8 @@ void QcwKeysPreferencesPagePrivate::loadDetail()
 void QcwKeysPreferencesPagePrivate::clearDetail()
 {
     updating = true;
-    nameLabel->clear();
-    descriptionLabel->clear();
+    nameEdit->clear();
+    descriptionEdit->clear();
     bindingEdit->clear();
     bindingEdit->setEnabled(false);
     contextCombo->setEnabled(false);

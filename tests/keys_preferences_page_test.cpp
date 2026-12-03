@@ -19,6 +19,7 @@
 #include <QKeySequenceEdit>
 #include <QLabel>
 #include <QLineEdit>
+#include <QPlainTextEdit>
 #include <QMenu>
 #include <QTableWidget>
 #include <QToolButton>
@@ -117,9 +118,9 @@ int main(int argc, char* argv[])
     auto* schemeMenu = page.findChild<QToolButton*>(QStringLiteral("keysSchemeMenuButton"));
     check(schemeMenu && !schemeMenu->text().isEmpty() && schemeMenu->text() != QStringLiteral("..."),
           "the scheme menu button carries a text label");
-    auto* nameLabel = page.findChild<QLabel*>(QStringLiteral("keysNameLabel"));
+    auto* nameEdit = page.findChild<QPlainTextEdit*>(QStringLiteral("keysNameEdit"));
     auto* conflictsTable = page.findChild<QTableWidget*>(QStringLiteral("keysConflictsTable"));
-    check(nameLabel && conflictsTable && conflictsTable->x() > nameLabel->x(),
+    check(nameEdit && conflictsTable && conflictsTable->x() > nameEdit->x(),
           "the Conflicts table sits to the right of the detail fields");
     auto* bindingField = page.findChild<QKeySequenceEdit*>(QStringLiteral("keysBindingEdit"));
     auto* whenField = page.findChild<QComboBox*>(QStringLiteral("keysContextCombo"));
