@@ -179,6 +179,10 @@ qt_add_executable(translations_test
     translations_test.cpp
 )
 
+qt_add_executable(preferences_tree_test
+    preferences_tree_test.cpp
+)
+
 # The test registers the repository's catalog directory to load a real compiled catalog from it.
 # It cannot use the copy the demo deployment stages beside the executables: building this target
 # alone does not run that step.
@@ -232,6 +236,7 @@ foreach(target IN ITEMS
     window_topic_teardown_test
     view_window_topic_test
     translations_test
+    preferences_tree_test
 )
     target_link_libraries(${target} PRIVATE
         qcommonworkbench

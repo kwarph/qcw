@@ -53,4 +53,33 @@ const QMap<QString, QcwPreferencesPage*>& QcwPreferencesManager::allPages() cons
     return mPages;
 }
 
+void QcwPreferencesManager::registerCategory(const QString& group, const QString& label, int order)
+{
+    if (group.isEmpty())
+    {
+        return;
+    }
+
+    if (label.isEmpty())
+    {
+        mCategoryLabels.remove(group);
+    }
+    else
+    {
+        mCategoryLabels.insert(group, label);
+    }
+
+    mCategoryOrders.insert(group, order);
+}
+
+QString QcwPreferencesManager::categoryLabel(const QString& group) const
+{
+    return mCategoryLabels.value(group);
+}
+
+int QcwPreferencesManager::categoryOrder(const QString& group) const
+{
+    return mCategoryOrders.value(group, 1000);
+}
+
 QT_END_NAMESPACE

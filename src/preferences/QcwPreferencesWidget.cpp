@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: BSD-3-Clause
 
 #include "QcwPreferencesWidget.h"
+#include "QcwPreferencesManager.h"
 #include "QcwPreferencesPage.h"
 #include "QcwSettings.h"
 #include "QcwTreeProxyModel.h"
@@ -127,6 +128,7 @@ public:
     void clearPage();
     void selectFirstPage();
     void relabelTreeItems(const QModelIndex& parent);
+    void insertCategoryRow(QStandardItem* parent, QStandardItem* item);
 
     QModelIndex firstPageIndex(const QAbstractItemModel& model, const QModelIndex& parent = QModelIndex());
 
@@ -429,9 +431,20 @@ void QcwPreferencesWidgetPrivate::relabelTreeItems(const QModelIndex& parent)
     for (int row = 0, rows = model->rowCount(parent); row < rows; ++row)
     {
         const auto index = model->index(row, 0, parent);
-        if (auto* page = pages.value(index.data(Qt::UserRole).toString()))
+        const QString group = index.data(Qt::UserRole).toString();
+        if (auto* page = pages.value(group))
         {
             model->itemFromIndex(index)->setText(page->name());
+        }
+        else
+        {
+            // An intermediate node keeps its registered category label; without one it
+            // keeps the raw segment set by ensureTreeItem().
+            const QString label = preferencesManager->categoryLabel(group);
+            if (!label.isEmpty())
+            {
+                model->itemFromIndex(index)->setText(label);
+            }
         }
 
         relabelTreeItems(index);
@@ -458,6 +471,35 @@ QModelIndex QcwPreferencesWidgetPrivate::firstPageIndex(const QAbstractItemModel
     }
 
     return {};
+}
+
+/// Inserts @p item into @p parent at the (category order, group path) position.
+void QcwPreferencesWidgetPrivate::insertCategoryRow(QStandardItem* parent, QStandardItem* item)
+{
+    const auto groupOf = [](const QStandardItem* entry)
+    {
+        return entry ? entry->data(Qt::UserRole).toString() : QString {};
+    };
+    const auto orderOf = [&groupOf](const QStandardItem* entry)
+    {
+        return preferencesManager->categoryOrder(groupOf(entry));
+    };
+
+    int row = 0;
+    while (row < parent->rowCount())
+    {
+        const QStandardItem* sibling = parent->child(row);
+        const int itemOrder = orderOf(item);
+        const int siblingOrder = orderOf(sibling);
+        if (itemOrder < siblingOrder
+            || (itemOrder == siblingOrder && groupOf(item) < groupOf(sibling)))
+        {
+            break;
+        }
+        ++row;
+    }
+
+    parent->insertRow(row, item);
 }
 
 void QcwPreferencesWidgetPrivate::buildPreferencesTree()
@@ -488,21 +530,18 @@ QStandardItem* QcwPreferencesWidgetPrivate::ensureTreeItem(const QString& settin
     }
 
     // Intermediate groups may have no page of their own (only "a/b/c" is registered, not
-    // "a" or "a/b"). Create them with the raw path segment as label so the registered page
-    // still appears at its full depth instead of jumping to the root.
+    // "a" or "a/b"). A registered category label wins over the raw path segment, which is
+    // what lets a domain key such as "cpp" read as "C/C++".
     const auto slash = settingsGroup.lastIndexOf(QLatin1Char('/'));
     const auto parentGroup = slash < 0 ? QString {} : settingsGroup.left(slash);
-    const auto label = settingsGroup.mid(slash + 1);
+    const auto segment = settingsGroup.mid(slash + 1);
+    const QString registered = preferencesManager->categoryLabel(settingsGroup);
+    const auto label = registered.isEmpty() ? segment : registered;
 
     auto* item = new QStandardItem(label);
-    if (parentGroup.isEmpty())
-    {
-        model->appendRow(item);
-    }
-    else
-    {
-        ensureTreeItem(parentGroup, items)->appendRow(item);
-    }
+    item->setData(settingsGroup, Qt::UserRole);
+    insertCategoryRow(parentGroup.isEmpty() ? model->invisibleRootItem() : ensureTreeItem(parentGroup, items),
+                      item);
 
     items.insert(settingsGroup, item);
     return item;

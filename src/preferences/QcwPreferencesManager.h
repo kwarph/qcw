@@ -78,8 +78,38 @@ public:
      */
     const QMap<QString, QcwPreferencesPage*>& allPages() const;
 
+    /**
+     * @brief Registers a display label and sibling order for @p group.
+     * @param group A group path (@c "appearance" or @c "appearance/editor"); never empty.
+     * @param label The text shown for a group that has no page of its own; an empty label
+     *        keeps the raw group segment.
+     * @param order Sibling sort order; lower values come first. Unregistered groups use
+     *        @c 1000, so a negative or zero order puts a group before them.
+     *
+     * @details The preferences tree normally labels an intermediate group with the last
+     * segment of its path and orders siblings by group path. That is enough for readable
+     * segments such as @c "Build Systems", but not for a domain key that reads differently
+     * from its title (@c cpp -> @c "C/C++") and not for an order that should match a product
+     * hierarchy rather than the alphabet. This registration supplies both, without adding a
+     * page that exists only to carry a title.
+     *
+     * A group that has a page keeps the page's name(); the label here is only used while the
+     * group has no page, and for the intermediate rows of deeper groups. Registering the same
+     * group again replaces its label and order. Category registrations are optional and do
+     * not affect ownership of pages.
+     */
+    void registerCategory(const QString& group, const QString& label, int order = 1000);
+
+    /// The label registered for @p group, or empty when none was registered.
+    QString categoryLabel(const QString& group) const;
+
+    /// The sibling order registered for @p group, or 1000 when none was registered.
+    int categoryOrder(const QString& group) const;
+
 private:
     QMap<QString, QcwPreferencesPage*> mPages;
+    QMap<QString, QString> mCategoryLabels;
+    QMap<QString, int> mCategoryOrders;
 };
 
 /// Shorthand for QcwPreferencesManager::instance().
