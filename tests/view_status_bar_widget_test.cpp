@@ -174,7 +174,8 @@ int main(int argc, char* argv[])
     const bool installedOk = isInStatusBar(statusBar, composite) && composite->isVisible() &&
                              isFullyInside(statusBar, composite) &&
                              composite->width() >= composite->sizeHint().width() &&
-                             composite->positionLabel->isVisible() && composite->eolLabel->isVisible();
+                             composite->positionLabel->isVisible() && composite->eolLabel->isVisible() &&
+                             composite->parentWidget() != view1;
     std::fprintf(stderr, "state: window=%dx%d statusBar=%d widgetParent=%p geom=%d,%d %dx%d hint=%d\n", window.width(),
                  window.height(), statusBarVisibleOk, static_cast<void*>(composite->parentWidget()), composite->x(),
                  composite->y(), composite->width(), composite->height(), composite->sizeHint().width());
@@ -354,21 +355,35 @@ int main(int argc, char* argv[])
     folder->setCurrentIndex(0);
     app.processEvents();
 
+    // Closing the current tab removes the view from its folder and hands the pane to the
+    // pane manager. The status widget must be released before the view is destroyed, and
+    // destroyed exactly once with the view.
+    auto* closingView = new LabelView("Closing");
+    folder->addTab(closingView, "Closing");
+    folder->setCurrentIndex(folder->indexOf(closingView));
+    app.processEvents();
+    QPointer<QWidget> closingWidget = closingView->statusWidget;
+    const bool closingInstalledOk = isInStatusBar(statusBar, closingWidget);
+    folder->removeTab(folder->indexOf(closingView));
+    QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+    const bool closingTabOk = closingInstalledOk && closingWidget.isNull();
+    std::fprintf(stderr, "closingTab: installed=%d deleted=%d\n", closingInstalledOk, closingWidget.isNull());
+
     const bool recreatedOk = view1->statusWidget->isVisible() && isInStatusBar(statusBar, view1->statusWidget);
     std::fprintf(stderr, "recreated=%d widget=%p\n", recreatedOk, static_cast<void*>(view1->statusWidget));
 
     const bool allOk = statusBarVisibleOk && installedOk && switchedOk && handedBackOk && clearedOk && restoredOk &&
                        perspectiveSwitchOk && perspectiveBackOk && deleteWhileInstalledOk && staleOwnerOk &&
                        ownerGoneOk && afterOwnerGoneOk && windowDestroysWidgetOk && windowHandedBackOk &&
-                       survivorStaysUntilOwnerGoneOk && survivorDeletedWithOwnerOk && recreatedOk;
+                       survivorStaysUntilOwnerGoneOk && survivorDeletedWithOwnerOk && recreatedOk && closingTabOk;
     std::fprintf(stderr,
                  "results: statusBarVisible=%d installed=%d switched=%d handedBack=%d cleared=%d restored=%d "
                  "perspectiveSwitch=%d perspectiveBack=%d deleteWhileInstalled=%d staleOwner=%d ownerGone=%d "
                  "afterOwnerGone=%d windowDestroysWidget=%d windowHandedBack=%d survivorDeletedWithOwner=%d "
-                 "recreated=%d\n",
+                 "recreated=%d closingTab=%d\n",
                  statusBarVisibleOk, installedOk, switchedOk, handedBackOk, clearedOk, restoredOk, perspectiveSwitchOk,
                  perspectiveBackOk, deleteWhileInstalledOk, staleOwnerOk, ownerGoneOk, afterOwnerGoneOk,
-                 windowDestroysWidgetOk, windowHandedBackOk, survivorDeletedWithOwnerOk, recreatedOk);
+                 windowDestroysWidgetOk, windowHandedBackOk, survivorDeletedWithOwnerOk, recreatedOk, closingTabOk);
 
     // CTest runs headless and has to terminate on its own; a manual run keeps the window
     // open for inspection.

@@ -3338,16 +3338,35 @@ void QcwWindowPrivate::installStatusWidget(QWidget* widget)
     statusWidget = widget;
     statusWidgetOwner = widget->parentWidget();
 
+    // Park the widget in the status-bar host explicitly. QLayout::addWidget() usually
+    // reparents it, but a layout that is not installed yet would leave the widget in the
+    // view's children while the window also believes it owns the slot. Then both the view
+    // and the window can delete it, which shows up as a QLabel/QObject double free while
+    // the view is being destroyed.
+    QWidget* statusBarHost = statusBarPlaceholderLayout->parentWidget();
+    if (statusBarHost && widget->parentWidget() != statusBarHost)
+    {
+        widget->setParent(statusBarHost);
+    }
+
     if (statusWidgetOwner)
     {
+        QWidget* ownerWidget = statusWidgetOwner;
         // The owner cannot take the widget back once it is gone, and while the widget is
-        // parked here the window is the only one that can clean it up.
-        statusWidgetOwnerConnection = QObject::connect(statusWidgetOwner, &QObject::destroyed, owner, [this]()
+        // parked here the window is the only one that can clean it up. If the widget is
+        // still parented to its owner (a release that raced the owner's teardown), the
+        // owner's QObject destructor deletes its child; scheduling deleteLater() as well
+        // would destroy it twice.
+        statusWidgetOwnerConnection =
+            QObject::connect(statusWidgetOwner, &QObject::destroyed, owner, [this, ownerWidget]()
         {
             if (statusWidget)
             {
                 statusWidget->hide();
-                statusWidget->deleteLater();
+                if (statusWidget->parentWidget() != ownerWidget)
+                {
+                    statusWidget->deleteLater();
+                }
             }
 
             statusWidget = nullptr;
