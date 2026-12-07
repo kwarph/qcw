@@ -312,7 +312,7 @@ public:
     QcwKeysPreferencesPage* owner;
     QLabel* schemeCaption { nullptr };
     QComboBox* schemeCombo { nullptr };
-    QToolButton* schemeMenuButton { nullptr };
+    QPushButton* schemeMenuButton { nullptr };
     QLineEdit* filterEdit { nullptr };
     QcwTableView* tableView { nullptr };
     QcwKeysTableModel* model { nullptr };
@@ -360,11 +360,9 @@ void QcwKeysPreferencesPagePrivate::setupUi()
     schemeCombo->setObjectName(QStringLiteral("keysSchemeCombo"));
     schemeLayout->addWidget(schemeCombo, 1);
 
-    schemeMenuButton = new QToolButton { owner };
+    schemeMenuButton = new QPushButton { owner };
     schemeMenuButton->setObjectName(QStringLiteral("keysSchemeMenuButton"));
     schemeMenuButton->setText(QcwKeysPreferencesPage::tr("Manage Schemes..."));
-    schemeMenuButton->setToolButtonStyle(Qt::ToolButtonTextOnly);
-    schemeMenuButton->setPopupMode(QToolButton::InstantPopup);
     auto* schemeMenu = new QMenu { schemeMenuButton };
     copySchemeAction = schemeMenu->addAction(QcwKeysPreferencesPage::tr("Copy Scheme..."));
     renameSchemeAction = schemeMenu->addAction(QcwKeysPreferencesPage::tr("Rename Scheme..."));
