@@ -96,6 +96,10 @@ qt_add_executable(language_change_test
     language_change_test.cpp
 )
 
+qt_add_executable(view_name_scope_test
+    view_name_scope_test.cpp
+)
+
 qt_add_executable(tree_proxy_model_test
     tree_proxy_model_test.cpp
 )
@@ -215,6 +219,7 @@ foreach(target IN ITEMS
     quit_protocol_test
     quit_without_windows_test
     language_change_test
+    view_name_scope_test
     tree_proxy_model_test
     tree_model_test
     table_model_test

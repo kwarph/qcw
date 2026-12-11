@@ -111,6 +111,56 @@ int autoTitleOrdinal(const QString& text, const QString& base)
     return ok && ordinal > 0 ? ordinal : -1;
 }
 
+/// Whether @p pane is laid out in @p window.
+///
+/// A docked pane sits inside the window's widgets; a floating folder is a top-level of its own
+/// and carries the owning window's id in its "WindowId" property instead, which is the same stamp
+/// the workbench and the floating-folder monitor read.
+bool paneBelongsToWindow(const QcwWindow* window, QWidget* pane)
+{
+    if (!window || !pane)
+    {
+        return false;
+    }
+
+    if (window->isAncestorOf(pane))
+    {
+        return true;
+    }
+
+    const QString windowId = window->id();
+    if (windowId.isEmpty())
+    {
+        return false;
+    }
+
+    for (auto* folder : tabPaneManager->getReferences(pane))
+    {
+        if (folder && folder->property("WindowId").toString() == windowId)
+        {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/// The tab titles already spoken for in @p window; a null window counts the whole process.
+QSet<QString> paneNamesOfWindow(const QcwWindow* window)
+{
+    QSet<QString> names;
+    const auto panes = tabPaneManager->allTabPanes().keys();
+    for (auto* pane : panes)
+    {
+        if (!window || paneBelongsToWindow(window, pane))
+        {
+            names.insert(pane->windowTitle());
+        }
+    }
+
+    return names;
+}
+
 } // namespace
 
 struct QcwPerspectiveInfo
@@ -977,13 +1027,9 @@ QcwView* QcwWindow::revealViewOfType(const QString& viewType)
     return view;
 }
 
-QString QcwWindow::makeNewViewName(const QString& defaultViewName)
+QString QcwWindow::makeNewViewName(const QcwWindow* window, const QString& defaultViewName)
 {
-    QSet<QString> usedViewNames;
-    for (auto widget : tabPaneManager->allTabPanes().keys())
-    {
-        usedViewNames.insert(widget->windowTitle());
-    }
+    const QSet<QString> usedViewNames = paneNamesOfWindow(window);
 
     int i = 1;
     auto viewName = defaultViewName;
@@ -2042,12 +2088,18 @@ void QcwWindowPrivate::retranslateViewTitles()
         retitled.insert(entry.view);
     }
 
+    // Names this pass leaves alone, read off this window's folders: another window's tabs are
+    // another namespace, so a "Notes" here does not push this window's tab to "Notes 2".
     QSet<QString> taken;
-    for (auto* pane : tabPaneManager->allTabPanes().keys())
+    for (auto* folder : std::as_const(folders))
     {
-        if (!retitled.contains(pane))
+        for (int index = 0, count = folder->count(); index < count; ++index)
         {
-            taken.insert(pane->windowTitle());
+            auto* pane = folder->tabPane(index);
+            if (pane && !retitled.contains(pane))
+            {
+                taken.insert(folder->tabText(index));
+            }
         }
     }
 
@@ -2589,7 +2641,7 @@ void QcwWindowPrivate::buildMenuContent(const QString& menuId, QMenu* menu)
             auto* action = menu->addAction(viewCreator->defaultWindowTitle());
             QObject::connect(action, &QAction::triggered, owner, [this, viewCreator]()
             {
-                auto viewName = QcwWindow::makeNewViewName(viewCreator->defaultWindowTitle());
+                auto viewName = QcwWindow::makeNewViewName(owner, viewCreator->defaultWindowTitle());
                 if (auto folder = owner->createDetachedView(viewCreator->type(), viewName))
                 {
                     folder->resize(600, 400);

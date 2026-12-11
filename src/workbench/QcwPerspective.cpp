@@ -838,7 +838,7 @@ QcwPerspective::getOrCreateView(const QString& viewType, const QString& viewName
     {
         // (type, title) is the key a saved perspective restores one view by, so a second view
         // with an already used pair would come back as a single one.
-        const auto newName = QcwWindow::makeNewViewName(wantedName);
+        const auto newName = QcwWindow::makeNewViewName(window(), wantedName);
 
         if (auto newView = creator->create(nullptr, true, args))
         {

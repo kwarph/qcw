@@ -281,19 +281,23 @@ public:
     QcwView* revealViewOfType(const QString& viewType);
 
     /**
-     * @brief A view name that no tab pane of this process uses yet.
+     * @brief A view name that no tab pane of @p window uses yet.
+     * @param window The window the new view will be laid out in. A null pointer counts the
+     *               names of every window, which only a caller outside a window needs.
      * @param defaultViewName The name to start from, normally a
      *                        QcwViewCreator::defaultWindowTitle().
      * @return @p defaultViewName when it is free, otherwise it with " 1", " 2"... appended
      *         until the result is unused.
-     * @details Titles are counted over every tab pane of every window, not just this window's:
-     *          a view is identified by its type and its title, and a saved perspective maps
-     *          that pair to one view, so a repeated pair makes two views restore as one.
+     * @details Titles are counted per window: a view is identified by its type and its title
+     *          inside the window whose perspective maps that pair to it, and every window
+     *          saves its state in its own file, so two windows may each show a "Changes". Two
+     *          windows sharing one namespace instead made the second window's views come up as
+     *          "Changes 1", "Changes 2", ... for no reason the user could see.
      *          A caller who wants to *reuse* a view therefore has to look for it before asking
      *          here, because this returns a different name whenever the wanted one is taken.
      * @see allViews()
      */
-    static QString makeNewViewName(const QString& defaultViewName);
+    static QString makeNewViewName(const QcwWindow* window, const QString& defaultViewName);
 
     /**
      * @brief Creates a floating folder that hosts a new view.

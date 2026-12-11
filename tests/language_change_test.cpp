@@ -186,7 +186,7 @@ public:
         auto* made = creator ? creator->create(folder, true) : nullptr;
         if (made)
         {
-            folder->addTab(made, QcwWindow::makeNewViewName(creator->defaultWindowTitle()), {});
+            folder->addTab(made, QcwWindow::makeNewViewName(window(), creator->defaultWindowTitle()), {});
         }
     }
 };

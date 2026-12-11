@@ -336,9 +336,10 @@ protected:
      * per-window singleton is the exception: the type alone identifies it, a view of this
      * perspective is a candidate too, and the returned view is always the one the window has.
      *
-     * A created view takes a name no other tab pane holds (QcwWindow::makeNewViewName()), which
-     * keeps the (type, title) pair the saved session restores by unambiguous; a reused view keeps
-     * the name it answers to, even when @p viewName differs from what it was created with.
+     * A created view takes a name no other tab pane of this window holds
+     * (QcwWindow::makeNewViewName()), which keeps the (type, title) pair this window's saved
+     * session restores by unambiguous; a reused view keeps the name it answers to, even when
+     * @p viewName differs from what it was created with.
      *
      * @note The view is detached, like QcwViewCreator::create()'s result: the caller owns it
      *       until a folder takes it, and QcwTabFolder::addTab() renames the tab it is given, so

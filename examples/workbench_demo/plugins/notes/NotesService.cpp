@@ -118,7 +118,7 @@ void NotesService::openNotesView(QcwWindow* window)
 
     // The store opened this view, so it says so: the line is how the log shows that a
     // window that had no notes pane gained one.
-    const QString title = window->makeNewViewName(creator->defaultWindowTitle());
+    const QString title = QcwWindow::makeNewViewName(window, creator->defaultWindowTitle());
     folder->setCurrentIndex(folder->addTab(view, title, creator->defaultViewIcon()));
     qInfo().noquote() << QStringLiteral("Notes service: opened \"%1\" in window %2").arg(title, window->id());
 }

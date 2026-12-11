@@ -79,9 +79,9 @@ public:
      *        it was assigned.
      * @details QcwViewCreator::create() stamps it, so every view carries the name its creator asked
      * for from birth; a caller that names a view something of its own clears it again. The window
-     * reads it back when the UI language changes: a tab whose text still equals it, with or without
-     * the ordinal QcwWindow::makeNewViewName() appends, is re-resolved from the creator, and
-     * anything else is a rename that is left alone.
+     * reads it back when the UI language changes: a tab whose text still equals it, with or
+     * without the ordinal QcwWindow::makeNewViewName() appends inside its window, is re-resolved
+     * from the creator, and anything else is a rename that is left alone.
      *
      * @note A rename that reads exactly like an auto ordinal — "Notes 2" for a view whose default
      *       title is "Notes" — cannot be told from one, so it is re-derived with the rest.
