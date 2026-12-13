@@ -190,6 +190,16 @@ int main(int argc, char* argv[])
               rowOf(model, root, QStringLiteral("Category Global")) < 0,
           QStringLiteral("a page label wins over the category label"));
 
+    // A category overview links to another row through selectGroup(), including one behind
+    // the active filter.
+    tree->setCurrentIndex(cpp);
+    check(widget.selectGroup(QStringLiteral("cpp/build/toolchains")),
+          QStringLiteral("selectGroup finds a nested page"));
+    check(tree->currentIndex().data().toString() == QStringLiteral("Tool Chains"),
+          QStringLiteral("selectGroup makes the nested page current"));
+    check(!widget.selectGroup(QStringLiteral("missing/group")),
+          QStringLiteral("selectGroup rejects an unknown group"));
+
     widget.close();
     settle();
     return failures == 0 ? 0 : 1;

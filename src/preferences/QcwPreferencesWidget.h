@@ -105,6 +105,16 @@ public slots:
     /// Restores the defaults of the page currently shown; no-op when a category is selected.
     void restoreDefaults();
 
+    /**
+     * @brief Selects the tree row whose settings group is @p settingsGroup.
+     * @return True when the group is in the tree and became current; false otherwise.
+     * @details Page content may link to other pages (a category overview listing its
+     *          children, for example). This helper clears the active filter first, maps the
+     *          source row through the proxy and scrolls the tree. It is a no-op before the
+     *          tree has been built (the widget has not been shown) and for an unknown group.
+     */
+    bool selectGroup(const QString& settingsGroup);
+
 protected:
     /// Builds the tree on first display, sizes the panes and selects the first page.
     void showEvent(QShowEvent* event) override;

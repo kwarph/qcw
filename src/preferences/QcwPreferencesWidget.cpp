@@ -15,6 +15,7 @@
 #include <QFileDialog>
 #include <QFileInfo>
 #include <QFrame>
+#include <QHash>
 #include <QItemSelectionModel>
 #include <QLabel>
 #include <QLineEdit>
@@ -135,6 +136,7 @@ public:
 public:
     QcwPreferencesWidget* owner;
     QMap<QString, QcwPreferencesPage*> pages;
+    QHash<QString, QModelIndex> groupIndexes;
     QcwSettingsProvider settingsProvider;
     QLineEdit* lineEdit { nullptr };
     QLabel* pathLabel { nullptr };
@@ -320,6 +322,36 @@ void QcwPreferencesWidget::restoreDefaults()
     {
         page->restoreDefaults();
     }
+}
+
+bool QcwPreferencesWidget::selectGroup(const QString& settingsGroup)
+{
+    if (!impl->treeBuilt || settingsGroup.isEmpty())
+    {
+        return false;
+    }
+
+    // A category overview can link to a row the active filter hides. Clearing the filter is
+    // the same gesture the user would make and keeps the target reachable.
+    if (!impl->lineEdit->text().isEmpty())
+    {
+        impl->lineEdit->clear();
+    }
+
+    const QModelIndex sourceIndex = impl->groupIndexes.value(settingsGroup);
+    if (!sourceIndex.isValid())
+    {
+        return false;
+    }
+    const QModelIndex proxyIndex = impl->proxyModel->mapFromSource(sourceIndex);
+    if (!proxyIndex.isValid())
+    {
+        return false;
+    }
+
+    impl->treeView->setCurrentIndex(proxyIndex);
+    impl->treeView->scrollTo(proxyIndex);
+    return true;
 }
 
 void QcwPreferencesWidget::showEvent(QShowEvent* event)
@@ -518,6 +550,13 @@ void QcwPreferencesWidgetPrivate::buildPreferencesTree()
         auto* item = ensureTreeItem(settingsGroup, items);
         item->setText(page->name());
         item->setData(settingsGroup, Qt::UserRole);
+    }
+
+    // Page content can link to a group (a category overview lists its children); remember
+    // every row's source index so selectGroup() does not have to search the model.
+    for (auto it = items.cbegin(); it != items.cend(); ++it)
+    {
+        groupIndexes.insert(it.key(), model->indexFromItem(it.value()));
     }
 }
 
