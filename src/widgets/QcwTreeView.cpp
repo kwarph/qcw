@@ -96,6 +96,7 @@ void QcwTreeViewPrivate::setupUi()
     filterEdit->setFocusPolicy(Qt::ClickFocus);
     filterEdit->setClearButtonEnabled(true);
     filterEdit->setFrame(false);
+    filterEdit->setContentsMargins(3, 3, 3, 3);
     filterLayout->addWidget(filterEdit);
 
     line = new QFrame { filterBar };
