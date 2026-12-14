@@ -12,6 +12,12 @@ bool QcwViewCreator::singleInstancePerWindow() const
     return false;
 }
 
+bool QcwViewCreator::restoreLazily(const QList<QVariant>& args) const
+{
+    Q_UNUSED(args)
+    return false;
+}
+
 QcwView* QcwViewCreator::create(QWidget* parent, bool assignId, const QList<QVariant>& args)
 {
     auto view = doCreate(parent, args);

@@ -32,6 +32,10 @@ qt_add_executable(perspective_restore_test
     perspective_restore_test.cpp
 )
 
+qt_add_executable(lazy_restore_test
+    lazy_restore_test.cpp
+)
+
 qt_add_executable(theme_utils_test
     theme_utils_test.cpp
 )
@@ -203,6 +207,7 @@ foreach(target IN ITEMS
     theme_icons_test
     window_styler_test
     perspective_restore_test
+    lazy_restore_test
     theme_utils_test
     logger_test
     service_registry_test

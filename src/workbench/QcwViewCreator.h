@@ -83,6 +83,27 @@ public:
      */
     virtual bool singleInstancePerWindow() const;
 
+    /**
+     * @brief Whether a saved session may restore this view lazily.
+     * @param args The creating arguments recorded for the saved view. A creator can use them
+     *             to decline laziness for instances that cannot be recreated later.
+     * @return False by default. Return true to make session restore create a lightweight
+     *         deferred placeholder for this view; the real view is built when its tab first
+     *         becomes current in a visible perspective, or when the host calls
+     *         QcwWindow::materializeView().
+     *
+     * @details Lazy restore keeps a view's type, id, creating arguments, saved title, icon
+     * and extra state, and still counts it in QcwWindow::allViews(), so saving the session
+     * before materialization preserves it. A deferred view is a plain QcwView placeholder:
+     * application code that needs the creator's concrete subclass must check
+     * QcwWindow::isViewDeferred() and call materializeView() first (or use viewOfType(),
+     * revealView(), or the current-view flow, which materialize it themselves).
+     *
+     * @note Restoring lazily does not change the close protocol: a deferred view has no
+     *       unsaved state and accepts closing through the default QcwView::canClose().
+     */
+    virtual bool restoreLazily(const QList<QVariant>& args) const;
+
 protected:
     /// Makes the view object itself; it has to be a child of @p parent.
     virtual QcwView* doCreate(QWidget* parent, const QList<QVariant>& args) = 0;

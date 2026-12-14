@@ -236,9 +236,40 @@ public:
      * @details A hidden perspective contributes its views just as the current one does, so this
      *          is the whole window rather than what is on screen. The result is a snapshot:
      *          a view removed by an event in between is still named here.
+     *          A view whose creator opts into QcwViewCreator::restoreLazily() appears here as a
+     *          QcwView placeholder until it is materialized; call isViewDeferred() before
+     *          casting one to an application type.
      * @see QcwPerspective::getOrCreateView()
      */
     QSet<QcwView*> allViews() const;
+
+    /**
+     * @brief Whether @p view is a deferred restore placeholder.
+     * @param view A view of this window, or nullptr.
+     * @return True while the view was created by lazy session restore and its creator has not
+     *         built the real view yet. It still carries the saved type, id, creating arguments,
+     *         title, icon and extra state.
+     * @see materializeView(), QcwViewCreator::restoreLazily()
+     */
+    bool isViewDeferred(const QcwView* view) const;
+
+    /**
+     * @brief Builds the real view for a deferred restore placeholder.
+     * @param view A view of this window, or nullptr.
+     * @return The live view: @p view itself when it was already materialized, the new view when
+     *         the placeholder was materialized, or nullptr when @p view does not belong to this
+     *         window or its creator is no longer available.
+     * @details The real view replaces the placeholder in every tab and folder showing it, keeps
+     *          its id, title, icon and extra state, and is created with the saved creating
+     *          arguments. Tabs of the current perspective are materialized automatically; a host
+     *          calls this directly only when it needs the concrete view earlier (for example
+     *          before opening a file that is already present as a deferred tab).
+     * @note Materializing a view does not itself emit currentViewChanged(). The folder/perspective
+     *       activation that makes a tab current runs the normal notification path; a caller that
+     *       materializes the active view directly should reveal or activate it afterwards.
+     * @see isViewDeferred(), QcwViewCreator::restoreLazily()
+     */
+    QcwView* materializeView(QcwView* view);
 
     /**
      * @brief The first live view of @p viewType in this window.
@@ -249,6 +280,7 @@ public:
      *          a fast view (its folder was minimized) is a view of its perspective and is
      *          found too. The result is a snapshot; a view removed by an event in between is
      *          still returned.
+     *          A deferred view found by type is materialized before it is returned.
      * @see QcwView::type(), allViews(), revealViewOfType()
      */
     QcwView* viewOfType(const QString& viewType) const;

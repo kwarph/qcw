@@ -549,6 +549,16 @@ void QcwPerspective::activateFolder(QcwTabFolder* folder)
 {
     impl->currentFolder = folder;
 
+    if (impl->window && impl->window->currentPerspective() == this && impl->currentFolder)
+    {
+        if (auto* view = qobject_cast<QcwView*>(impl->currentFolder->currentWidget());
+            view && impl->window->isViewDeferred(view))
+        {
+            impl->window->materializeView(view);
+            impl->updateFolderToolBar(impl->currentFolder);
+        }
+    }
+
     // The active highlight is only meaningful for the perspective currently on
     // screen. The shared folder is a single widget reused by every perspective's
     // container, so if a hidden perspective toggled it, it would corrupt the
@@ -896,6 +906,15 @@ void QcwPerspectivePrivate::trackFolder(QcwTabFolder* folder)
 
     auto conn = QObject::connect(folder, &QcwTabFolder::currentChanged, owner, [this, folder](int)
     {
+        if (window && window->currentPerspective() == owner)
+        {
+            if (auto* view = qobject_cast<QcwView*>(folder->currentWidget());
+                view && window->isViewDeferred(view))
+            {
+                window->materializeView(view);
+            }
+        }
+
         // The toolbar follows the folder's own current widget, so it is also correct
         // for a folder this perspective is not showing right now.
         updateFolderToolBar(folder);

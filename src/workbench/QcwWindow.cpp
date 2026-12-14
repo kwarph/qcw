@@ -163,6 +163,31 @@ QSet<QString> paneNamesOfWindow(const QcwWindow* window)
 
 } // namespace
 
+/// Placeholder for a view whose creator opted into lazy session restore. It carries the saved
+/// identity and extra state until the real view is built; QcwWindow replaces it in every folder
+/// showing it before exposing the live view.
+class QcwDeferredView : public QcwView
+{
+public:
+    explicit QcwDeferredView(QWidget* parent = nullptr) :
+        QcwView { parent }
+    {
+    }
+
+    void saveExtraState(QVariantMap& state) const override
+    {
+        state = m_state;
+    }
+
+    void restoreExtraState(const QVariantMap& state) override
+    {
+        m_state = state;
+    }
+
+private:
+    QVariantMap m_state;
+};
+
 struct QcwPerspectiveInfo
 {
     QString type;
@@ -490,6 +515,12 @@ public:
     QSet<QcwView*> collectViews() const;
     QList<QcwView*> windowViews() const;
     void removePerspective(int perspectiveId);
+    QcwView* createDeferredView(QcwViewCreator* creator,
+                                const QList<QVariant>& args,
+                                int viewId,
+                                const QVariantMap& state);
+    QcwView* materializeDeferredView(QcwView* deferred);
+    void materializePerspectiveViews(QcwPerspective* perspective);
     void installFolderCloseHandler(QcwTabFolder* folder);
     void requestTabClose(QcwTabFolder* folder, int index);
     void flushTabCloses();
@@ -836,6 +867,7 @@ void QcwWindow::setCurrentPerspective(int perspectiveId)
         // Re-activating the perspective already current. Its visible action sets are not
         // compared here because a change to them reaches the window through the perspective's
         // own visibleActionSetIdsChanged(), which is connected for every perspective.
+        impl->materializePerspectiveViews(perspective);
         perspective->activateFolder(perspective->currentFolder());
         return;
     }
@@ -864,6 +896,7 @@ void QcwWindow::setCurrentPerspective(int perspectiveId)
 
     perspective->show();
     impl->currentPerspective = perspective;
+    impl->materializePerspectiveViews(perspective);
 
     perspective->activateFolder(perspective->currentFolder());
     impl->syncCommandShortcuts();
@@ -916,6 +949,28 @@ QSet<QcwView*> QcwWindow::allViews() const
     return impl->collectViews();
 }
 
+bool QcwWindow::isViewDeferred(const QcwView* view) const
+{
+    return impl && view && dynamic_cast<const QcwDeferredView*>(view) != nullptr;
+}
+
+QcwView* QcwWindow::materializeView(QcwView* view)
+{
+    if (!impl || !view)
+    {
+        return nullptr;
+    }
+    if (!dynamic_cast<QcwDeferredView*>(view))
+    {
+        return view;
+    }
+    if (view->owningWindow() != this)
+    {
+        return nullptr;
+    }
+    return impl->materializeDeferredView(view);
+}
+
 QcwView* QcwWindow::viewOfType(const QString& viewType) const
 {
     if (!impl || viewType.isEmpty())
@@ -942,12 +997,21 @@ QcwView* QcwWindow::viewOfType(const QString& viewType) const
         return nullptr;
     };
 
+    const auto resolved = [this](QcwView* view) -> QcwView*
+    {
+        if (!view || !isViewDeferred(view))
+        {
+            return view;
+        }
+        return const_cast<QcwWindow*>(this)->materializeView(view);
+    };
+
     // The panel in the perspective on screen wins over one in a hidden perspective; otherwise a
     // background layout could make a "show the results" gesture switch the user away.
     QcwPerspective* current = impl->currentPerspective;
     if (QcwView* view = firstIn(current))
     {
-        return view;
+        return resolved(view);
     }
 
     for (QcwPerspective* perspective : allPerspectives())
@@ -958,7 +1022,7 @@ QcwView* QcwWindow::viewOfType(const QString& viewType) const
         }
         if (QcwView* view = firstIn(perspective))
         {
-            return view;
+            return resolved(view);
         }
     }
 
@@ -970,6 +1034,14 @@ bool QcwWindow::revealView(QcwView* view)
     if (!impl || !view || view->owningWindow() != this)
     {
         return false;
+    }
+    if (isViewDeferred(view))
+    {
+        view = materializeView(view);
+        if (!view)
+        {
+            return false;
+        }
     }
 
     QcwPerspective* current = impl->currentPerspective;
@@ -1529,16 +1601,24 @@ bool QcwWindow::restoreStateFromFile(const QString& stateFile)
 
                 const auto args = QcwSerializeUtils::deserialize<QList<QVariant>>(
                     QByteArray::fromHex(reader.attributes().value("creatingArguments").toLocal8Bit()));
-                if (auto view = creator->create(this, false, args))
-                {
-                    const int viewId = reader.attributes().value("id").toInt();
-                    const auto state = QcwSerializeUtils::deserialize<QMap<QString, QVariant>>(
-                        QByteArray::fromHex(reader.attributes().value("extraState").toLocal8Bit()));
+                const int viewId = reader.attributes().value("id").toInt();
+                const auto state = QcwSerializeUtils::deserialize<QMap<QString, QVariant>>(
+                    QByteArray::fromHex(reader.attributes().value("extraState").toLocal8Bit()));
 
+                QcwView* view = nullptr;
+                if (creator->restoreLazily(args))
+                {
+                    view = impl->createDeferredView(creator, args, viewId, state);
+                }
+                else if ((view = creator->create(this, false, args)) != nullptr)
+                {
                     view->setId(viewId);
                     view->setWindowIcon(creator->defaultViewIcon());
                     view->restoreExtraState(state);
+                }
 
+                if (view)
+                {
                     tabPanes.insert(viewId, { view, viewId });
                 }
                 reader.skipCurrentElement();
@@ -3139,6 +3219,104 @@ QList<QcwView*> QcwWindowPrivate::windowViews() const
     return views;
 }
 
+QcwView* QcwWindowPrivate::createDeferredView(QcwViewCreator* creator,
+                                               const QList<QVariant>& args,
+                                               int viewId,
+                                               const QVariantMap& state)
+{
+    auto* view = new QcwDeferredView { owner };
+    view->setType(creator->type());
+    view->setCreatingArguments(args);
+    view->setDefaultTitle(creator->defaultWindowTitle());
+    view->setId(viewId);
+    view->setWindowIcon(creator->defaultViewIcon());
+    view->restoreExtraState(state);
+    return view;
+}
+
+QcwView* QcwWindowPrivate::materializeDeferredView(QcwView* deferred)
+{
+    auto* placeholder = dynamic_cast<QcwDeferredView*>(deferred);
+    if (!placeholder)
+    {
+        return deferred;
+    }
+
+    auto* creator = pluginManager->getPluginT<QcwViewCreator>(deferred->type());
+    if (!creator)
+    {
+        qWarning() << "QcwWindow: cannot materialize a deferred view without its creator" << deferred->type();
+        return nullptr;
+    }
+
+    QVariantMap state;
+    placeholder->saveExtraState(state);
+    auto* view = creator->create(owner, false, deferred->creatingArguments());
+    if (!view)
+    {
+        qWarning() << "QcwWindow: the creator produced no view while materializing" << deferred->type();
+        return nullptr;
+    }
+
+    view->setId(deferred->id());
+    view->setDefaultTitle(deferred->defaultTitle());
+    view->setWindowTitle(deferred->windowTitle());
+    view->setWindowIcon(deferred->windowIcon());
+    view->restoreExtraState(state);
+
+    const QSet<QcwTabFolder*> folders = tabPaneManager->getReferences(deferred);
+    if (folders.isEmpty())
+    {
+        view->deleteLater();
+        return nullptr;
+    }
+
+    for (QcwTabFolder* folder : folders)
+    {
+        if (!folder)
+        {
+            continue;
+        }
+        const int index = folder->indexOf(deferred);
+        if (index >= 0)
+        {
+            folder->setTabPane(index, view);
+        }
+    }
+
+    return view;
+}
+
+void QcwWindowPrivate::materializePerspectiveViews(QcwPerspective* perspective)
+{
+    if (!perspective)
+    {
+        return;
+    }
+
+    for (QcwTabFolder* folder : foldersOf(perspective))
+    {
+        if (!folder)
+        {
+            continue;
+        }
+        if (auto* view = qobject_cast<QcwView*>(folder->currentWidget());
+            view && dynamic_cast<QcwDeferredView*>(view))
+        {
+            materializeDeferredView(view);
+        }
+    }
+
+    if (sharedFolder)
+    {
+        if (auto* view = qobject_cast<QcwView*>(sharedFolder->currentWidget());
+            view && dynamic_cast<QcwDeferredView*>(view))
+        {
+            materializeDeferredView(view);
+        }
+    }
+}
+
 void QcwWindowPrivate::removePerspective(int perspectiveId)
 {
     auto it = perspectives.find(perspectiveId);
@@ -3471,6 +3649,11 @@ void QcwWindowPrivate::handleCurrentViewChanged(QcwPerspective* perspective)
     }
 
     auto view = perspective->currentView();
+    if (view && dynamic_cast<QcwDeferredView*>(view))
+    {
+        QcwView* materialized = materializeDeferredView(view);
+        view = materialized ? materialized : perspective->currentView();
+    }
     auto newStatusWidget = view ? view->statusBarWidget() : nullptr;
 
     if (newStatusWidget != statusWidget)
