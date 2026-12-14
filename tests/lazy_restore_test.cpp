@@ -505,11 +505,28 @@ int main(int argc, char* argv[])
 
         // materializeView() builds a deferred view on direct request and leaves a live view alone.
         check(second.isViewDeferred(paneAt(secondShared, 2)), "the third shared tab is still deferred");
+        check(second.updateDeferredViewArguments(paneAt(secondShared, 2),
+                                                 QList<QVariant> { QStringLiteral("C-renamed") }),
+              "a deferred view's creating arguments can be updated");
+        check(!second.updateDeferredViewArguments(lazyViewAt(secondShared, 1), QList<QVariant> {}),
+              "a live view's creating arguments are not replaceable");
         QcwView* materialized = second.materializeView(paneAt(secondShared, 2));
         auto* secondC = qobject_cast<LazyTestView*>(materialized);
         check(secondC && secondC->marker() == QStringLiteral("C") && !second.isViewDeferred(secondC),
               "materializeView builds a deferred view and returns the live one");
+        check(!gCreatedMarkers.isEmpty() && gCreatedMarkers.constLast() == QStringLiteral("C-renamed"),
+              "the materialized view receives the updated creating arguments");
         check(second.materializeView(secondC) == secondC, "materializing a live view is a no-op");
+
+        auto* secondFocus = perspectiveOfType(second, FocusType);
+        auto* secondFocusLeft = folderWithTab(secondFocus, QStringLiteral("F1"));
+        check(secondFocusLeft && secondFocusLeft->count() == 2, "the hidden perspective still has both tabs");
+        if (secondFocusLeft)
+        {
+            check(second.discardDeferredView(paneAt(secondFocusLeft, 1)),
+                  "a deferred view can be discarded without materializing it");
+            check(secondFocusLeft->count() == 1, "discarding a deferred view removes its tab");
+        }
     }
 
     removePlugins();

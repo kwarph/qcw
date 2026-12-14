@@ -272,6 +272,30 @@ public:
     QcwView* materializeView(QcwView* view);
 
     /**
+     * @brief Replaces the saved creating arguments of a deferred view.
+     * @param view A deferred view of this window.
+     * @param args The new arguments the creator will receive when the view is materialized.
+     * @return True when @p view was deferred and its arguments were updated; false for a live
+     *         view, a view of another window, or nullptr.
+     * @details Hosts use this when the resource a saved view represents is renamed while the
+     *          view is still a placeholder. Extra state is not touched: the host updates it
+     *          through QcwPersistable if its saved state also names the resource.
+     * @see isViewDeferred(), materializeView()
+     */
+    bool updateDeferredViewArguments(QcwView* view, const QList<QVariant>& args);
+
+    /**
+     * @brief Removes a deferred view from every folder showing it without building it.
+     * @param view A deferred view of this window.
+     * @return True when @p view was deferred and its tabs were removed; false for a live view,
+     *         a view of another window, or nullptr.
+     * @details Used when a host deletes a file whose restored tab was still pending. A live
+     *          view must go through the normal close protocol instead.
+     * @see isViewDeferred(), materializeView()
+     */
+    bool discardDeferredView(QcwView* view);
+
+    /**
      * @brief The first live view of @p viewType in this window.
      * @param viewType The QcwViewCreator type, compared with QcwView::type().
      * @return The view, or nullptr when no perspective holds one with that type.

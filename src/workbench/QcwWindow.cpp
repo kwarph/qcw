@@ -971,6 +971,43 @@ QcwView* QcwWindow::materializeView(QcwView* view)
     return impl->materializeDeferredView(view);
 }
 
+bool QcwWindow::updateDeferredViewArguments(QcwView* view, const QList<QVariant>& args)
+{
+    if (!impl || !view || !isViewDeferred(view) || view->owningWindow() != this)
+    {
+        return false;
+    }
+    view->setProperty("CreatingArguments", args);
+    return true;
+}
+
+bool QcwWindow::discardDeferredView(QcwView* view)
+{
+    if (!impl || !view || !isViewDeferred(view) || view->owningWindow() != this)
+    {
+        return false;
+    }
+
+    QList<QPointer<QcwTabFolder>> folders;
+    for (QcwTabFolder* folder : tabPaneManager->getReferences(view))
+    {
+        folders.append(folder);
+    }
+    for (const QPointer<QcwTabFolder>& folder : folders)
+    {
+        if (!folder)
+        {
+            continue;
+        }
+        const int index = folder->indexOf(view);
+        if (index >= 0)
+        {
+            folder->removeTab(index);
+        }
+    }
+    return true;
+}
+
 QcwView* QcwWindow::viewOfType(const QString& viewType) const
 {
     if (!impl || viewType.isEmpty())
