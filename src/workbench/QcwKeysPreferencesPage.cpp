@@ -290,6 +290,7 @@ public:
     void retranslateUi();
     void populateSchemes();
     void populateContexts();
+    void scheduleRebuild();
     void rebuild();
     void loadDetail();
     void clearDetail();
@@ -342,6 +343,7 @@ public:
     QAction* clearFiltersAction { nullptr };
     bool updating { false };
     bool rebuilding { false };
+    bool rebuildScheduled { false };
     bool ownChange { false };
     bool registeringContexts { false };
 };
@@ -635,13 +637,33 @@ void QcwKeysPreferencesPagePrivate::setupUi()
     });
     QObject::connect(commandRegistry, &QcwCommandRegistry::commandsChanged, owner, [this]
     {
-        rebuild();
+        scheduleRebuild();
     });
 
     retranslateUi();
     populateSchemes();
     populateContexts();
     rebuild();
+}
+
+void QcwKeysPreferencesPagePrivate::scheduleRebuild()
+{
+    if (rebuildScheduled)
+    {
+        return;
+    }
+
+    // Commands arrive in batches: plugins register their catalogues at load, and a window adds
+    // its own commands while being constructed. Rebuilding the whole table for every single
+    // registration makes startup quadratic, so fold the burst into one rebuild on the next
+    // event-loop turn. The commands are still registered synchronously; only the table catches
+    // up a turn later.
+    rebuildScheduled = true;
+    QMetaObject::invokeMethod(owner, [this]()
+    {
+        rebuildScheduled = false;
+        rebuild();
+    }, Qt::QueuedConnection);
 }
 
 void QcwKeysPreferencesPagePrivate::retranslateUi()

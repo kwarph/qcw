@@ -235,6 +235,15 @@ int main(int argc, char* argv[])
     }
 
     check(shortcutRegistry->resetCommand(QStringLiteral("Test/KeysSave")), "the test cleans the override it created");
+    const int rowsBeforeLateCommand = table->model()->rowCount();
+    registerCommand("Test/KeysLate", "Keys Late", QKeySequence { QStringLiteral("Ctrl+Alt+Shift+L") });
+    check(table->model()->rowCount() == rowsBeforeLateCommand,
+          "a command registration waits for the queued rebuild");
+    settle();
+    check(table->model()->rowCount() == rowsBeforeLateCommand + 1,
+          "the queued rebuild picks up a command registered after the page was built");
+
+    commandRegistry->unregisterCommand(QStringLiteral("Test/KeysLate"));
     commandRegistry->unregisterCommand(QStringLiteral("Test/KeysSave"));
     commandRegistry->unregisterCommand(QStringLiteral("Test/KeysClose"));
     actionSetRegistry->unregisterActionSet(QStringLiteral("debug"));
