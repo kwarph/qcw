@@ -724,6 +724,28 @@ The view is rebuilt through its creator with the saved creating arguments before
 restore depends on. `QcwSavedPerspectives` stores named layouts that can be opened in any window;
 the demo saves one from `Window > Perspective > Save Perspective As`.
 
+### Lazy view restore
+
+By default every saved view is rebuilt eagerly, including tabs hidden behind the current tab and
+views in hidden perspectives. A creator whose views are expensive to build can opt in:
+
+```cpp
+bool MyEditorCreator::restoreLazily(const QList<QVariant>& args) const
+{
+    // Declining returns to the eager restore path.
+    return !args.isEmpty() && QFileInfo { args.first().toString() }.isFile();
+}
+```
+
+The window then keeps a lightweight `QcwView` placeholder with the saved type, id, creating
+arguments, title, icon and extra state. During restore only the current tab of each folder of the
+current perspective (plus the shared folder's current tab) is materialized; switching to a tab,
+switching perspective, `viewOfType()`, `revealViewOfType()` and `revealView()` materialize the view
+they need. Placeholders still appear in `allViews()` and still count for saving, closing and title
+retranslation; call `isViewDeferred()` before casting one to an application type and
+`materializeView()` to build it in place. `updateDeferredViewArguments()` retargets a pending view
+when its resource is renamed, and `discardDeferredView()` drops its tabs without building it.
+
 ### Several windows at once
 
 **New Window.** `Window > New Window` builds another window from the same `createWindow()` and
