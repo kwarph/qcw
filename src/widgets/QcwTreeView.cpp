@@ -13,6 +13,7 @@
 #include <QFrame>
 #include <QItemSelectionModel>
 #include <QLineEdit>
+#include <QList>
 #include <QMenu>
 #include <QResizeEvent>
 #include <QVBoxLayout>
@@ -20,6 +21,14 @@
 #include <utility>
 
 QT_BEGIN_NAMESPACE
+
+namespace
+{
+/// Above this many loaded rows the filter bar waits for editingFinished instead of refiltering
+/// on every textChanged. The loaded count is bounded by this limit while estimating, so the
+/// decision itself stays cheap.
+constexpr int DynamicFilterNodeLimit = 2000;
+} // namespace
 
 class QcwTreeViewPrivate
 {
@@ -42,6 +51,10 @@ public:
     void collectExpandedPaths(const QModelIndex& parent, QVariantList& paths) const;
     bool restoreExpandedPath(const QStringList& path);
     void expandToIndex(const QModelIndex& parentIndex, const QString& filterText);
+    void applyFilterText(const QString& text);
+    bool usesDeferredFilter() const;
+    int loadedNodeCount(int limit) const;
+    void updateFilterHint(bool deferred);
 
     QcwTreeView* owner;
     QWidget* filterBar { nullptr };
@@ -117,10 +130,28 @@ void QcwTreeViewPrivate::setupUi()
             return;
         }
 
-        proxyModel->setFilterText(text);
-        if (!text.isEmpty())
+        const bool deferred = usesDeferredFilter();
+        if (!text.isEmpty() && deferred)
         {
-            expandToIndex(QModelIndex(), text);
+            updateFilterHint(deferred);
+            return;
+        }
+
+        applyFilterText(text);
+        updateFilterHint(deferred);
+    });
+
+    QObject::connect(filterEdit, &QLineEdit::editingFinished, owner, [this]()
+    {
+        if (!proxyModel || !filterEdit)
+        {
+            return;
+        }
+
+        const QString text = filterEdit->text();
+        if (proxyModel->filterText() != text)
+        {
+            applyFilterText(text);
         }
     });
 
@@ -237,6 +268,8 @@ void QcwTreeViewPrivate::retranslateUi()
         filterAction->setText(QcwTreeView::tr("Filter..."));
         filterAction->setToolTip(QcwTreeView::tr("Filter..."));
     }
+
+    updateFilterHint(usesDeferredFilter());
 }
 
 void QcwTreeViewPrivate::applyActionState(QAction* action, const QLatin1String& actionId, bool applicable, bool enabled)
@@ -395,6 +428,95 @@ void QcwTreeViewPrivate::expandToIndex(const QModelIndex& parentIndex, const QSt
     }
 }
 
+void QcwTreeViewPrivate::applyFilterText(const QString& text)
+{
+    if (!proxyModel)
+    {
+        return;
+    }
+
+    if (!text.isEmpty() || !proxyModel->filterText().isEmpty())
+    {
+        // A fully expanded tree keeps a persistent index for every row. Changing the filter
+        // then makes QSortFilterProxyModel remove/re-add those rows one at a time, and the
+        // view keeps updating the expanded state, which can freeze a large ProjectView for
+        // minutes on a single character. Collapse the view (without announcing it as a user
+        // collapse) and rebuild the proxy mapping so the new filter starts from a clean,
+        // collapsed pass; expandToIndex() then opens the matching branches again.
+        const bool signalsBlocked = owner->blockSignals(true);
+        owner->collapseAll();
+        owner->blockSignals(signalsBlocked);
+        proxyModel->invalidate();
+    }
+
+    proxyModel->setFilterText(text);
+    if (!text.isEmpty())
+    {
+        expandToIndex(QModelIndex(), text);
+    }
+}
+
+bool QcwTreeViewPrivate::usesDeferredFilter() const
+{
+    return loadedNodeCount(DynamicFilterNodeLimit) > DynamicFilterNodeLimit;
+}
+
+int QcwTreeViewPrivate::loadedNodeCount(int limit) const
+{
+    if (!sourceModel)
+    {
+        return 0;
+    }
+
+    int count = 0;
+    QList<QModelIndex> pending;
+    pending.append(QModelIndex {});
+    while (!pending.isEmpty())
+    {
+        const QModelIndex parent = pending.takeLast();
+        const int rows = sourceModel->rowCount(parent);
+        count += rows;
+        if (count > limit)
+        {
+            return count;
+        }
+
+        for (int row = 0; row < rows; ++row)
+        {
+            const QModelIndex child = sourceModel->index(row, 0, parent);
+            if (child.isValid() && sourceModel->hasChildren(child))
+            {
+                pending.append(child);
+            }
+        }
+    }
+    return count;
+}
+
+void QcwTreeViewPrivate::updateFilterHint(bool deferred)
+{
+    if (!filterEdit)
+    {
+        return;
+    }
+
+    filterEdit->setProperty("deferredFilter", deferred);
+    if (deferred)
+    {
+        filterEdit->setToolTip(
+            QcwTreeView::tr("This tree is large: press Enter or leave the field to apply the filter."));
+        if (filterEdit->text().isEmpty())
+        {
+            filterEdit->setPlaceholderText(QcwTreeView::tr("Filter (Enter to apply)"));
+        }
+    }
+    else
+    {
+        filterEdit->setToolTip({});
+        filterEdit->setPlaceholderText(QcwTreeView::tr("Filter"));
+    }
+}
+
 // -----------------------------------------------------------------------------
 
 QcwTreeView::QcwTreeView(QWidget* parent) :
@@ -438,6 +560,7 @@ bool QcwTreeView::setModels(QAbstractItemModel* source, QcwTreeProxyModel* proxy
     {
         impl->filterEdit->clear();
     }
+    impl->updateFilterHint(impl->usesDeferredFilter());
 
     impl->updateActionsState();
 
@@ -488,6 +611,7 @@ void QcwTreeView::setFilterBarVisible(bool visible)
         impl->filterBar->setFixedHeight(barHeight);
         setViewportMargins(0, barHeight, 0, 0);
         impl->updateFilterBarGeometry();
+        impl->updateFilterHint(impl->usesDeferredFilter());
     }
     else
     {

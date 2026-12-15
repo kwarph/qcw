@@ -35,14 +35,26 @@ void check(bool condition, const char* message)
 // and rows carry searchable keywords outside the display role.
 class TestProxyModel : public QcwTreeProxyModel
 {
+public:
+    void resetCounts() const
+    {
+        excludedCalls = 0;
+        additionalCalls = 0;
+    }
+
+    mutable int excludedCalls { 0 };
+    mutable int additionalCalls { 0 };
+
 protected:
     bool isRowExcluded(const QModelIndex& sourceIndex) const override
     {
+        ++excludedCalls;
         return sourceIndex.data(DotFileRole).toBool();
     }
 
     bool matchesAdditionalConditions(const QModelIndex& sourceIndex, const QString& filterText) const override
     {
+        ++additionalCalls;
         return sourceIndex.data(KeywordRole).toString().contains(filterText, filterCaseSensitivity());
     }
 };
@@ -248,6 +260,59 @@ void testFilterTextChangedSignal()
           "clearFilterText() empties the text and announces it");
 }
 
+void testDeepTreeFilterIsLinear()
+{
+    std::fprintf(stderr, "--- deep tree filter is linear ---\n");
+
+    QStandardItemModel model;
+    auto* root = new QStandardItem(QStringLiteral("root"));
+    model.appendRow(root);
+    QStandardItem* parent = root;
+    constexpr int Depth = 2000;
+    for (int i = 0; i < Depth; ++i)
+    {
+        auto* child = new QStandardItem(QStringLiteral("level_%1").arg(i));
+        parent->appendRow(child);
+        parent = child;
+    }
+    parent->appendRow(new QStandardItem(QStringLiteral("needle")));
+
+    TestProxyModel proxy;
+    proxy.setSourceModel(&model);
+    proxy.setDynamicSortFilter(true);
+    proxy.setFilterRole(Qt::DisplayRole);
+    proxy.resetCounts();
+    proxy.setFilterText(QStringLiteral("needle"));
+
+    check(proxy.rowCount() == 1, "the deep matching path stays visible");
+    check(proxy.excludedCalls <= 2 * (Depth + 2),
+          "each row is checked for exclusion once instead of once per ancestor/descendant pair");
+    check(proxy.additionalCalls <= 2 * (Depth + 2),
+          "each row asks the additional-condition hook once instead of once per ancestor/descendant pair");
+}
+
+void testDataChangeInvalidatesFilterCache()
+{
+    std::fprintf(stderr, "--- data changes invalidate the filter cache ---\n");
+
+    QStandardItemModel model;
+    auto* row = new QStandardItem(QStringLiteral("target"));
+    model.appendRow(row);
+
+    TestProxyModel proxy;
+    proxy.setSourceModel(&model);
+    proxy.setDynamicSortFilter(true);
+    proxy.setFilterRole(Qt::DisplayRole);
+    proxy.setFilterText(QStringLiteral("target"));
+    check(proxy.rowCount() == 1, "the matching row is visible");
+
+    row->setText(QStringLiteral("other"));
+    check(proxy.rowCount() == 0, "a stale cached match disappears after the row changes");
+
+    row->setText(QStringLiteral("target"));
+    check(proxy.rowCount() == 1, "the row returns when it matches again");
+}
+
 } // namespace
 
 int main(int argc, char** argv)
@@ -261,6 +326,8 @@ int main(int argc, char** argv)
     testAdditionalConditionsWidenTheMatch();
     testClearFilterRestoresTree();
     testFilterTextChangedSignal();
+    testDeepTreeFilterIsLinear();
+    testDataChangeInvalidatesFilterCache();
 
     if (failures == 0)
     {

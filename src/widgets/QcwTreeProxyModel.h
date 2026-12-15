@@ -4,6 +4,8 @@
 #pragma once
 
 #include "QcwGlobal.h"
+#include <QHash>
+#include <QList>
 #include <QSortFilterProxyModel>
 #include <QString>
 
@@ -31,6 +33,11 @@ QT_BEGIN_NAMESPACE
  * filter (filterRegularExpression(), setFilterWildcard()) are not used, because this model
  * performs the comparison itself; setFilterText() is the only filter input.
  *
+ * The matching pass caches the per-row match and exclusion decisions once (linear in the tree)
+ * instead of re-walking ancestors/descendants for every row. beginFilterChange(),
+ * endFilterChange(), source-model signals and changes of the filter role/column/case
+ * sensitivity invalidate that cache before the next pass.
+ *
  * @see QSortFilterProxyModel
  */
 class QCW_EXPORT QcwTreeProxyModel : public QSortFilterProxyModel
@@ -47,6 +54,15 @@ public:
      *          setFilterCaseSensitivity() can change that.
      */
     explicit QcwTreeProxyModel(QObject* parent = nullptr);
+
+    /// Replaces the source model and clears the cached filter pass.
+    void setSourceModel(QAbstractItemModel* sourceModel) override;
+
+    /// Clears the cached filter pass before the proxy starts filtering.
+    void beginFilterChange();
+
+    /// Clears the cached filter pass and lets the proxy finish filtering.
+    void endFilterChange(QSortFilterProxyModel::Direction direction = QSortFilterProxyModel::Direction::Rows);
 
     /// The current search text; empty while the whole tree is shown.
     QString filterText() const;
@@ -111,13 +127,29 @@ protected:
     virtual bool matchesAdditionalConditions(const QModelIndex& sourceIndex, const QString& filterText) const;
 
 private:
+    /// Builds the per-row match cache for the current filter text when it is absent or stale.
+    void ensureFilterCache() const;
+
+    /// Invalidates every cached row decision.
+    void clearFilterCache() const;
+
+    /// Fills the cache below @p parent and returns whether that subtree contains a match.
+    bool buildFilterCache(const QModelIndex& parent, bool ancestorMatched) const;
+
     /// True when the row's filterRole() text or matchesAdditionalConditions() matches.
     bool rowMatchesFilter(const QModelIndex& sourceIndex) const;
 
-    /// True when any row below @p sourceIndex matches the search text.
-    bool hasMatchingDescendant(const QModelIndex& sourceIndex) const;
-
     QString mFilterText;
+    mutable bool mFilterCacheValid { false };
+    mutable QString mCachedFilterText;
+    mutable Qt::CaseSensitivity mCachedFilterCase { Qt::CaseInsensitive };
+    mutable int mCachedFilterRole { Qt::DisplayRole };
+    mutable int mCachedFilterKeyColumn { 0 };
+    mutable QHash<QModelIndex, bool> mOwnMatches;
+    mutable QHash<QModelIndex, bool> mExcludedRows;
+    mutable QHash<QModelIndex, bool> mAncestorMatches;
+    mutable QHash<QModelIndex, bool> mSubtreeMatches;
+    QList<QMetaObject::Connection> mSourceConnections;
 };
 
 QT_END_NAMESPACE

@@ -378,6 +378,16 @@ No tree model moves. gusu's `SuProjectModel`, `SuOutlineModel`, `SuSearchResults
 - `showFilterBar` toggles the bar, adjusts the viewport margin and clears the filter when hiding.
 - `setFilterText()` on the proxy plus `expandToIndex`-style expansion preserves the
   expand-to-match behavior.
+- A filter-text change first collapses the expanded rows with signals blocked and invalidates
+  the proxy mapping. A large fully expanded tree otherwise makes the proxy remove/re-add rows
+  one by one while the view updates thousands of persistent indexes, which freezes on a single
+  typed character; the collapse is a filter-time reset, not a user collapse, and
+  `expandToIndex` reopens the matching branches after the new mapping is built.
+- The filter bar stays dynamic (`textChanged`) for trees of at most 2000 loaded rows. Above that
+  the view estimates the loaded node count with a bounded traversal and applies non-empty text
+  on `editingFinished` (Enter or focus loss), with a tooltip/placeholder hint; clearing the text
+  still applies immediately. This does not remove the linear cost of one filter pass, it stops
+  a typed query from stacking one pass per character.
 - `saveState()` stores `expandedPaths` as `QVariantList<QStringList>` of `DisplayRole` text
   paths, exactly as today; restore expands the matching paths.
 - `excludeRows()` remains protected virtual for gusu's project/outline overrides.

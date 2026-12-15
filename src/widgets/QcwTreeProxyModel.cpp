@@ -3,12 +3,59 @@
 
 #include "QcwTreeProxyModel.h"
 
+#include <utility>
+
 QT_BEGIN_NAMESPACE
 
 QcwTreeProxyModel::QcwTreeProxyModel(QObject* parent) :
     QSortFilterProxyModel { parent }
 {
     setFilterCaseSensitivity(Qt::CaseInsensitive);
+}
+
+void QcwTreeProxyModel::setSourceModel(QAbstractItemModel* model)
+{
+    for (const QMetaObject::Connection& connection : std::as_const(mSourceConnections))
+    {
+        QObject::disconnect(connection);
+    }
+    mSourceConnections.clear();
+    clearFilterCache();
+
+    if (model)
+    {
+        const auto invalidate = [this]()
+        {
+            clearFilterCache();
+        };
+        mSourceConnections.append(QObject::connect(model, &QAbstractItemModel::rowsAboutToBeInserted, this, invalidate));
+        mSourceConnections.append(QObject::connect(model, &QAbstractItemModel::rowsInserted, this, invalidate));
+        mSourceConnections.append(QObject::connect(model, &QAbstractItemModel::rowsAboutToBeRemoved, this, invalidate));
+        mSourceConnections.append(QObject::connect(model, &QAbstractItemModel::rowsRemoved, this, invalidate));
+        mSourceConnections.append(QObject::connect(model, &QAbstractItemModel::rowsMoved, this, invalidate));
+        mSourceConnections.append(QObject::connect(model, &QAbstractItemModel::dataChanged, this, invalidate));
+        mSourceConnections.append(QObject::connect(model, &QAbstractItemModel::modelAboutToBeReset, this, invalidate));
+        mSourceConnections.append(QObject::connect(model, &QAbstractItemModel::modelReset, this, invalidate));
+        mSourceConnections.append(QObject::connect(model, &QAbstractItemModel::layoutAboutToBeChanged, this, invalidate));
+        mSourceConnections.append(QObject::connect(model, &QAbstractItemModel::layoutChanged, this, invalidate));
+        mSourceConnections.append(QObject::connect(model, &QAbstractItemModel::columnsInserted, this, invalidate));
+        mSourceConnections.append(QObject::connect(model, &QAbstractItemModel::columnsRemoved, this, invalidate));
+        mSourceConnections.append(QObject::connect(model, &QAbstractItemModel::columnsMoved, this, invalidate));
+    }
+
+    QSortFilterProxyModel::setSourceModel(model);
+}
+
+void QcwTreeProxyModel::beginFilterChange()
+{
+    clearFilterCache();
+    QSortFilterProxyModel::beginFilterChange();
+}
+
+void QcwTreeProxyModel::endFilterChange(QSortFilterProxyModel::Direction direction)
+{
+    clearFilterCache();
+    QSortFilterProxyModel::endFilterChange(direction);
 }
 
 QString QcwTreeProxyModel::filterText() const
@@ -54,23 +101,12 @@ bool QcwTreeProxyModel::filterAcceptsRow(int sourceRow, const QModelIndex& sourc
         return true;
     }
 
-    if (rowMatchesFilter(index))
+    ensureFilterCache();
+    if (mExcludedRows.value(index, true))
     {
-        return true;
+        return false;
     }
-
-    // A matching ancestor accepts this row as part of its subtree. An ancestor that is
-    // excluded is never shown, so it cannot make this row reachable either.
-    for (auto parent = index.parent(); parent.isValid(); parent = parent.parent())
-    {
-        if (!isRowExcluded(parent) && rowMatchesFilter(parent))
-        {
-            return true;
-        }
-    }
-
-    // A match further down accepts this row so the match stays reachable.
-    return hasMatchingDescendant(index);
+    return mOwnMatches.value(index) || mAncestorMatches.value(index) || mSubtreeMatches.value(index);
 }
 
 bool QcwTreeProxyModel::isRowExcluded(const QModelIndex& sourceIndex) const
@@ -113,22 +149,68 @@ bool QcwTreeProxyModel::rowMatchesFilter(const QModelIndex& sourceIndex) const
     return matchesAdditionalConditions(sourceIndex, mFilterText);
 }
 
-bool QcwTreeProxyModel::hasMatchingDescendant(const QModelIndex& sourceIndex) const
+void QcwTreeProxyModel::ensureFilterCache() const
 {
-    const auto model = sourceModel();
-    const int rowCount = model->rowCount(sourceIndex);
-
-    for (int row = 0; row < rowCount; ++row)
+    if (mFilterCacheValid && mCachedFilterText == mFilterText &&
+        mCachedFilterCase == filterCaseSensitivity() && mCachedFilterRole == filterRole() &&
+        mCachedFilterKeyColumn == filterKeyColumn())
     {
-        const auto child = model->index(row, 0, sourceIndex);
-        if (child.isValid() && !isRowExcluded(child)
-            && (rowMatchesFilter(child) || hasMatchingDescendant(child)))
-        {
-            return true;
-        }
+        return;
     }
 
-    return false;
+    clearFilterCache();
+    mCachedFilterText = mFilterText;
+    mCachedFilterCase = filterCaseSensitivity();
+    mCachedFilterRole = filterRole();
+    mCachedFilterKeyColumn = filterKeyColumn();
+    if (sourceModel())
+    {
+        buildFilterCache(QModelIndex {}, false);
+    }
+    mFilterCacheValid = true;
+}
+
+void QcwTreeProxyModel::clearFilterCache() const
+{
+    mFilterCacheValid = false;
+    mOwnMatches.clear();
+    mExcludedRows.clear();
+    mAncestorMatches.clear();
+    mSubtreeMatches.clear();
+}
+
+bool QcwTreeProxyModel::buildFilterCache(const QModelIndex& parent, bool ancestorMatched) const
+{
+    const QAbstractItemModel* model = sourceModel();
+    if (!model)
+    {
+        return false;
+    }
+
+    bool subtreeHasMatch = false;
+    const int rowCount = model->rowCount(parent);
+    for (int row = 0; row < rowCount; ++row)
+    {
+        const QModelIndex index = model->index(row, 0, parent);
+        if (!index.isValid())
+        {
+            continue;
+        }
+
+        const bool excluded = isRowExcluded(index);
+        const bool ownMatch = !excluded && rowMatchesFilter(index);
+        mExcludedRows.insert(index, excluded);
+        mOwnMatches.insert(index, ownMatch);
+        mAncestorMatches.insert(index, ancestorMatched);
+        const bool descendantMatched =
+            buildFilterCache(index, ancestorMatched || (!excluded && ownMatch));
+        mSubtreeMatches.insert(index, descendantMatched);
+        if (!excluded && (ownMatch || descendantMatched))
+        {
+            subtreeHasMatch = true;
+        }
+    }
+    return subtreeHasMatch;
 }
 
 bool QcwTreeProxyModel::matchesAdditionalConditions(const QModelIndex& sourceIndex, const QString& filterText) const

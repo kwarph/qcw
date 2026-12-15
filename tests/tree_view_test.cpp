@@ -144,6 +144,21 @@ int main(int argc, char* argv[])
     view.restoreState(state);
     check(view.isExpanded(proxy.index(0, 0)), "restoreState re-expands the saved path");
 
+    int filterCollapses = 0;
+    const QMetaObject::Connection filterCollapseConnection =
+        QObject::connect(&view, &QTreeView::collapsed, [&filterCollapses](const QModelIndex&)
+    {
+        ++filterCollapses;
+    });
+    view.filterEdit()->setText(QStringLiteral("alpha"));
+    settle();
+    check(filterCollapses == 0, "filtering an expanded tree does not report the internal collapse as a user collapse");
+    check(view.isExpanded(proxy.index(0, 0)), "filtering reopens the ancestor of a match");
+    view.filterEdit()->clear();
+    settle();
+    QObject::disconnect(filterCollapseConnection);
+    check(proxy.filterText().isEmpty(), "clearing the filter restores the unfiltered tree");
+
     bool filterHandlerRan = false;
     view.setFilterHandler([&filterHandlerRan]
     {
@@ -166,6 +181,32 @@ int main(int argc, char* argv[])
     settle();
     check(view.filterEdit()->text().isEmpty(), "switching models clears the filter text");
     check(view.model() == &secondProxy, "the second proxy is installed");
+
+    {
+        QStandardItemModel largeModel;
+        auto* largeRoot = new QStandardItem(QStringLiteral("large-root"));
+        largeModel.appendRow(largeRoot);
+        for (int i = 0; i < 2200; ++i)
+        {
+            largeRoot->appendRow(new QStandardItem(i == 0 ? QStringLiteral("needle") : QStringLiteral("row_%1").arg(i)));
+        }
+        QcwTreeProxyModel largeProxy;
+        largeProxy.setSourceModel(&largeModel);
+        QcwTreeView largeView;
+        largeView.show();
+        check(largeView.setModels(&largeModel, &largeProxy), "the large tree view accepts the model pair");
+        largeView.setFilterBarVisible(true);
+        settle();
+        check(largeView.filterEdit()->property("deferredFilter").toBool(),
+              "a tree above the loaded-node limit uses deferred filtering");
+        largeView.filterEdit()->setText(QStringLiteral("needle"));
+        check(largeProxy.filterText().isEmpty(), "textChanged does not filter a large tree");
+        largeView.filterEdit()->editingFinished();
+        check(largeProxy.filterText() == QStringLiteral("needle"),
+              "editingFinished applies the filter to a large tree");
+        settle();
+        check(largeProxy.rowCount() == 1, "the large tree keeps the ancestor of the match");
+    }
 
     std::fprintf(stderr, "%s (%d failure(s))\n", failures == 0 ? "PASS" : "FAIL", failures);
     return failures == 0 ? 0 : 1;

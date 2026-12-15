@@ -57,6 +57,13 @@ struct QCW_EXPORT QcwTreeActionIds
  *
  * @par Filtering
  * The filter text goes to @c QcwTreeProxyModel::setFilterText(); matching ancestors are expanded.
+ * Before a filter-text change the view collapses its expanded rows without emitting collapsed
+ * signals and invalidates the proxy mapping, so a large fully expanded tree does not pay for
+ * per-row mapping updates; expand-to-match then reopens the matching branches.
+ * Trees with at most 2000 loaded rows filter on every @c textChanged. Larger trees estimate
+ * their loaded node count (stopping at the limit) and wait for @c editingFinished (Enter or
+ * leaving the field) so typing a query does not queue one expensive pass per character;
+ * clearing the text still applies immediately.
  * The Filter action calls the injected filter handler (or the protected @c excludeRows() when no
  * handler is installed), which lets a composing view apply its own row-exclusion rules.
  *
