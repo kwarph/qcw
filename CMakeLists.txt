@@ -31,7 +31,7 @@ if(QCW_TREAT_WARNINGS_AS_ERRORS)
     )
 endif()
 
-option(QCW_BUILD_TESTS "Build the test suite" OFF)
+option(QCW_BUILD_TESTS "Build the test suite" ON)
 option(QCW_BUILD_DOCS "Build the API documentation target" OFF)
 
 set(CMAKE_POSITION_INDEPENDENT_CODE ON)
