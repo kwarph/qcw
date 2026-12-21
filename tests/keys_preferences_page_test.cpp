@@ -115,7 +115,7 @@ int main(int argc, char* argv[])
     page.resize(1100, 800);
     page.show();
     settle();
-    auto* schemeMenu = page.findChild<QToolButton*>(QStringLiteral("keysSchemeMenuButton"));
+    auto* schemeMenu = page.findChild<QPushButton*>(QStringLiteral("keysSchemeMenuButton"));
     check(schemeMenu && !schemeMenu->text().isEmpty() && schemeMenu->text() != QStringLiteral("..."),
           "the scheme menu button carries a text label");
     auto* nameEdit = page.findChild<QPlainTextEdit*>(QStringLiteral("keysNameEdit"));
