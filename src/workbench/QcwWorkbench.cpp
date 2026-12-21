@@ -20,6 +20,7 @@
 #include "QcwLambdaCommandHandler.h"
 #include "QcwLogger.h"
 #include "QcwPathUtils.h"
+#include "QcwResourcePaths.h"
 #include "QcwPreferencesDialog.h"
 #include "QcwPreferencesManager.h"
 #include "QcwAppearancePreferencesPage.h"
@@ -270,6 +271,11 @@ bool QcwWorkbench::initialize(const QString& appName,
 
     qDebug() << "The configuration directory:" << configPath;
 
+    QcwResourcePaths resourcePaths;
+    configureResourcePaths(resourcePaths);
+    themeManager->setThemeRoots(resourcePaths.themeRoots());
+    QcwTranslations::setCatalogDirectories(resourcePaths.translationDirectories());
+
     themeManager->initialize();
     qInfo() << "Current theme:" << themeManager->currentTheme();
 
@@ -295,7 +301,7 @@ bool QcwWorkbench::initialize(const QString& appName,
     // now would otherwise stay untranslated until the user touched the language selector.
     const QStringList basesBeforePlugins = QcwTranslations::catalogBases();
 
-    if (loadPlugins && !QcwPluginLoader::loadPlugins(QcwPluginLoader::defaultPluginDirectories()))
+    if (loadPlugins && !QcwPluginLoader::loadPlugins(resourcePaths.pluginDirectories()))
     {
         qWarning() << "Errors occurred while loading plugins";
     }
@@ -382,6 +388,10 @@ bool QcwWorkbench::processCommandLineArguments()
 bool QcwWorkbench::setConfigDirectory()
 {
     return QcwAppDirectories::setConfigDirectory(QStandardPaths::writableLocation(QStandardPaths::AppConfigLocation));
+}
+
+void QcwWorkbench::configureResourcePaths(QcwResourcePaths&)
+{
 }
 
 void QcwWorkbench::registerGlobalActions()

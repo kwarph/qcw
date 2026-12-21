@@ -16,6 +16,18 @@ qt_add_executable(plugin_loader_test
     plugin_loader_test.cpp
 )
 
+qt_add_executable(resource_paths_test
+    resource_paths_test.cpp
+)
+
+qt_add_executable(theme_roots_test
+    theme_roots_test.cpp
+)
+
+qt_add_executable(workbench_resource_paths_test
+    workbench_resource_paths_test.cpp
+)
+
 qt_add_executable(folder_minimize_restore_test
     folder_minimize_restore_test.cpp
 )
@@ -203,6 +215,9 @@ foreach(target IN ITEMS
     view_status_bar_widget_test
     view_reveal_test
     plugin_loader_test
+    resource_paths_test
+    theme_roots_test
+    workbench_resource_paths_test
     folder_minimize_restore_test
     theme_icons_test
     window_styler_test

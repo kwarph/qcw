@@ -20,6 +20,7 @@ target_sources(${TARGET}
         core/QcwPersistable.cpp
         core/QcwPluginLoader.cpp
         core/QcwPluginManager.cpp
+        core/QcwResourcePaths.cpp
         core/QcwSettings.cpp
         core/QcwVersion.cpp
 
@@ -103,6 +104,7 @@ target_sources(${TARGET}
             core/QcwPluginLoader.h
             core/QcwPluginManager.h
             core/QcwPluginTemplate.h
+            core/QcwResourcePaths.h
             core/QcwSerializeUtils.h
             core/QcwSettings.h
             core/QcwSettingsProvider.h

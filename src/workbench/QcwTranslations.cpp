@@ -3,6 +3,7 @@
 
 #include "QcwTranslations.h"
 
+#include "QcwResourcePaths.h"
 #include "QcwSettings.h"
 #include "QcwTopicRegistry.h"
 #include "QcwTopicService.h"
@@ -11,7 +12,6 @@
 #include <QDir>
 #include <QLibraryInfo>
 #include <QLocale>
-#include <QStandardPaths>
 #include <QTranslator>
 #include <QVariantMap>
 
@@ -19,7 +19,8 @@
 #include <memory>
 
 QT_BEGIN_NAMESPACE
-namespace {
+namespace
+{
 
 constexpr QLatin1StringView kQtCatalogBase("qtbase");
 constexpr QLatin1StringView kLibraryCatalogBase("qcw");
@@ -33,6 +34,11 @@ constexpr QLatin1StringView kLocalePayloadKey("locale");
 /// unloads there is nothing to unregister either.
 QStringList registeredBases;
 QStringList registeredDirectories;
+
+/// The application resource directories installed by setCatalogDirectories(). Until it is
+/// called, the directories QcwResourcePaths resolves stand in for them.
+QStringList configuredDirectories;
+bool configuredDirectoriesSet = false;
 
 /// The locale the last apply installed, which is what currentLanguage() reports.
 QString appliedLanguage;
@@ -66,11 +72,11 @@ void ensureTopicRegistered()
 
     QcwTopicInfo info;
     info.id = QString(QcwLanguageTopic);
-    info.description = QStringLiteral(
-        "Announces the language that is now installed. Published on every apply: at startup, "
-        "from the preferences page and from QcwTranslations::setLanguage(). Carries the resolved "
-        "locale, so following the system appears as that system locale rather than as an empty "
-        "choice. Never cleared.");
+    info.description =
+        QStringLiteral("Announces the language that is now installed. Published on every apply: at startup, "
+                       "from the preferences page and from QcwTranslations::setLanguage(). Carries the resolved "
+                       "locale, so following the system appears as that system locale rather than as an empty "
+                       "choice. Never cleared.");
     info.publisher = QStringLiteral("QcwTranslations");
     info.isStateful = true;
     info.payloadKeys = { { QString(kLocalePayloadKey), QStringLiteral("QString") } };
@@ -144,6 +150,25 @@ void QcwTranslations::addCatalogDirectory(const QString& directory)
     }
 }
 
+void QcwTranslations::setCatalogDirectories(const QStringList& directories)
+{
+    configuredDirectories.clear();
+    for (const QString& directory : directories)
+    {
+        if (directory.isEmpty())
+        {
+            continue;
+        }
+
+        const QString cleaned = QDir::cleanPath(directory);
+        if (!configuredDirectories.contains(cleaned))
+        {
+            configuredDirectories.append(cleaned);
+        }
+    }
+    configuredDirectoriesSet = true;
+}
+
 QStringList QcwTranslations::catalogBases()
 {
     QStringList bases { QString(kQtCatalogBase), QString(kLibraryCatalogBase) };
@@ -153,21 +178,8 @@ QStringList QcwTranslations::catalogBases()
 
 QStringList QcwTranslations::catalogDirectories()
 {
-    QStringList directories = QStandardPaths::locateAll(
-        QStandardPaths::GenericDataLocation, QStringLiteral("qcw/translations"), QStandardPaths::LocateDirectory);
-
-    // Guarded because applicationDirPath() is empty without an application instance, which would
-    // leave a relative "translations" in the list and search it against the working directory.
-    const QString applicationDirectory = QCoreApplication::applicationDirPath();
-    if (!applicationDirectory.isEmpty())
-    {
-        const QString applicationTranslations =
-            QDir(applicationDirectory).filePath(QStringLiteral("translations"));
-        if (!directories.contains(applicationTranslations))
-        {
-            directories.append(applicationTranslations);
-        }
-    }
+    QStringList directories =
+        configuredDirectoriesSet ? configuredDirectories : QcwResourcePaths().translationDirectories();
 
     for (const QString& directory : registeredDirectories)
     {

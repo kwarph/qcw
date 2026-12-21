@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: BSD-3-Clause
 
 #include "QcwThemeManager.h"
+#include "QcwResourcePaths.h"
 #include "QcwSettings.h"
 #include "QcwThemeUtils.h"
 #include <QApplication>
@@ -18,7 +19,6 @@
 #include <QMetaEnum>
 #include <QPalette>
 #include <QSettings>
-#include <QStandardPaths>
 #include <QStringList>
 #include <QStyle>
 #include <QStyleFactory>
@@ -72,6 +72,31 @@ QcwThemeManager* QcwThemeManager::instance()
     return themeManagerInstance();
 }
 
+void QcwThemeManager::setThemeRoots(const QStringList& roots)
+{
+    if (mInitialized)
+    {
+        qWarning() << "QcwThemeManager::setThemeRoots(): called after initialize(); ignored";
+        return;
+    }
+
+    mThemeRoots.clear();
+    for (const QString& root : roots)
+    {
+        if (root.isEmpty())
+        {
+            continue;
+        }
+
+        const QString cleaned = QDir::cleanPath(root);
+        if (!mThemeRoots.contains(cleaned))
+        {
+            mThemeRoots.append(cleaned);
+        }
+    }
+    mThemeRootsConfigured = true;
+}
+
 void QcwThemeManager::initialize()
 {
     if (mInitialized)
@@ -100,40 +125,62 @@ void QcwThemeManager::initialize()
         }
     }
 
-    for (auto it = savedThemes.cbegin(); it != savedThemes.cend(); ++it)
-    {
-        const QDir dir(it.value());
-        if (isThemeDirectory(dir))
-        {
-            mThemes.insert(it.key(), dir.absolutePath());
-        }
-    }
+    // A theme registered before initialize() is kept as a fallback, like a saved entry. The
+    // scan below owns every name a current resource root provides, so a moved installation
+    // does not keep a stale absolute path for a theme it still ships.
+    const QMap<QString, QString> previouslyRegistered = mThemes;
 
-    // Themes shipped next to the executable win over stale paths from the settings file.
-    // Installed data (share/qcw/themes) is scanned first so that the executable-local copy
-    // takes precedence when a theme exists in both places.
-    QStringList themeRoots;
-    const QString installedThemes = QStandardPaths::locate(
-        QStandardPaths::GenericDataLocation, QStringLiteral("qcw/themes/ui"), QStandardPaths::LocateDirectory);
-    if (!installedThemes.isEmpty())
-    {
-        themeRoots.append(installedThemes);
-    }
-    themeRoots.append(QDir(QApplication::applicationDirPath()).filePath(QStringLiteral("themes/ui")));
+    const QStringList themeRoots = mThemeRootsConfigured ? mThemeRoots : QcwResourcePaths().themeRoots();
 
+    QMap<QString, QString> resolvedThemes;
     for (const QString& root : themeRoots)
     {
         const QDir themesDir(root);
         const auto themeNames = themesDir.entryList(QDir::Dirs | QDir::NoDotAndDotDot);
         for (const QString& themeName : themeNames)
         {
+            if (resolvedThemes.contains(themeName))
+            {
+                continue;
+            }
+
             const QDir themeDir(themesDir.absoluteFilePath(themeName));
             if (isThemeDirectory(themeDir))
             {
-                mThemes.insert(themeName, themeDir.absolutePath());
+                resolvedThemes.insert(themeName, themeDir.absolutePath());
             }
         }
     }
+
+    for (auto it = savedThemes.cbegin(); it != savedThemes.cend(); ++it)
+    {
+        if (resolvedThemes.contains(it.key()))
+        {
+            continue;
+        }
+
+        const QDir dir(it.value());
+        if (isThemeDirectory(dir))
+        {
+            resolvedThemes.insert(it.key(), dir.absolutePath());
+        }
+    }
+
+    for (auto it = previouslyRegistered.cbegin(); it != previouslyRegistered.cend(); ++it)
+    {
+        if (resolvedThemes.contains(it.key()))
+        {
+            continue;
+        }
+
+        const QDir dir(it.value());
+        if (isThemeDirectory(dir))
+        {
+            resolvedThemes.insert(it.key(), dir.absolutePath());
+        }
+    }
+
+    mThemes = resolvedThemes;
 
     mCurrTheme = settings.value(kCurrentThemeKey).toString();
     if (!mThemes.contains(mCurrTheme))

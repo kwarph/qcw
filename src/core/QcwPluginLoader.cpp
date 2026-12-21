@@ -4,63 +4,13 @@
 #include "QcwPluginLoader.h"
 #include "QcwPlugin.h"
 #include "QcwPluginManager.h"
-#include <QCoreApplication>
+#include "QcwResourcePaths.h"
 #include <QDir>
-#include <QFileInfo>
 #include <QLibrary>
 #include <QMessageBox>
 #include <QPluginLoader>
 
 QT_BEGIN_NAMESPACE
-
-namespace
-{
-#ifdef Q_OS_UNIX
-// An installation prefix is recognisable by the bin directory the executable sits in. The
-// executable may be one level down from it (PREFIX/bin/examples), so check every ancestor.
-QStringList installationPrefixes(const QString& applicationDirPath)
-{
-    QStringList prefixes;
-    QDir dir(applicationDirPath);
-
-    for (;;)
-    {
-        if (dir.dirName() == QStringLiteral("bin"))
-        {
-            prefixes.append(QDir(dir.absoluteFilePath(QStringLiteral(".."))).absolutePath());
-        }
-
-        const QString path = dir.absolutePath();
-        if (!dir.cdUp() || dir.absolutePath() == path)
-        {
-            break;
-        }
-    }
-
-    return prefixes;
-}
-
-// Installed layouts are named after the CMake project, which is usually the executable's
-// name, but the workbench is initialized with a separate application name that may differ.
-QStringList applicationDirectoryNames()
-{
-    QStringList names;
-    const QString executableName = QFileInfo(QCoreApplication::applicationFilePath()).completeBaseName();
-    if (!executableName.isEmpty())
-    {
-        names.append(executableName);
-    }
-
-    const QString applicationName = QCoreApplication::applicationName();
-    if (!applicationName.isEmpty() && !names.contains(applicationName))
-    {
-        names.append(applicationName);
-    }
-
-    return names;
-}
-#endif
-} // namespace
 
 bool QcwPluginLoader::loadPlugin(const QString& filePath)
 {
@@ -107,59 +57,7 @@ bool QcwPluginLoader::loadPlugin(const QString& filePath)
 
 QStringList QcwPluginLoader::defaultPluginDirectories()
 {
-    const QDir applicationDir(QCoreApplication::applicationDirPath());
-
-    QStringList directories;
-    directories.append(applicationDir.absoluteFilePath(QStringLiteral("plugins")));
-
-#ifdef Q_OS_MACOS
-    // A bundle keeps its plugins in Contents/PlugIns. In a build tree the bundle sits in bin/
-    // with the plugin copies beside it, which is where the example projects deploy them.
-    QDir contentsDir(applicationDir.absolutePath());
-    if (contentsDir.dirName() == QStringLiteral("MacOS") && contentsDir.cdUp() &&
-        contentsDir.dirName() == QStringLiteral("Contents"))
-    {
-        directories.append(contentsDir.absoluteFilePath(QStringLiteral("PlugIns")));
-
-        QDir bundleDir(contentsDir.absolutePath());
-        if (bundleDir.cdUp())
-        {
-            directories.append(bundleDir.absoluteFilePath(QStringLiteral("plugins")));
-        }
-    }
-#endif
-
-#ifdef Q_OS_UNIX
-    const QStringList names = applicationDirectoryNames();
-    for (const QString& prefix : installationPrefixes(applicationDir.absolutePath()))
-    {
-        for (const QString& name : names)
-        {
-            directories.append(QDir(prefix).absoluteFilePath(QStringLiteral("lib/%1/plugins").arg(name)));
-
-#ifdef Q_OS_LINUX
-            directories.append(QDir(prefix).absoluteFilePath(QStringLiteral("lib64/%1/plugins").arg(name)));
-
-            // Multiarch distributions install into PREFIX/lib/TRIPLET/NAME/plugins. The
-            // triplet is chosen by the distribution, so use the directories that exist
-            // instead of hard-coding one.
-            const QDir libDir(QDir(prefix).absoluteFilePath(QStringLiteral("lib")));
-            const auto triplets = libDir.entryList(QDir::Dirs | QDir::NoDotAndDotDot, QDir::Name);
-            for (const QString& triplet : triplets)
-            {
-                const QString pluginDir = libDir.absoluteFilePath(QStringLiteral("%1/%2/plugins").arg(triplet, name));
-                if (QFileInfo(pluginDir).isDir())
-                {
-                    directories.append(pluginDir);
-                }
-            }
-#endif
-        }
-    }
-#endif
-
-    directories.removeDuplicates();
-    return directories;
+    return QcwResourcePaths().pluginDirectories();
 }
 
 bool QcwPluginLoader::loadPlugins(const QString& pluginsDir)

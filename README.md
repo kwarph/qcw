@@ -277,9 +277,12 @@ int main(int argc, char* argv[])
 
 That window already has the File/Edit/Window/Help menus, a perspective tool bar, a dummy
 perspective and a state file that it saves on close and restores on the next start.
-Plugins placed in `plugins/` beside the executable are loaded by `initialize()`; pass
-`loadPlugins = false` and call `QcwPluginLoader::loadPlugins()` from `preStart()` to load them
-from somewhere else, as `workbench_demo` does.
+Plugins are loaded from the directories `QcwResourcePaths` resolves: by default the
+application-local `plugins/`, the legacy `PREFIX/plugins` layout and the platform's installed
+locations. Override `configureResourcePaths()` to set the resource prefix, namespace and plugin
+buckets, or to add custom directories; pass `loadPlugins = false` and call
+`QcwPluginLoader::loadPlugins()` from `preStart()` to load plugins on your own terms, as
+`workbench_demo` does.
 
 There is no installed CMake package config yet; add the repository to your build and link the
 library:
@@ -978,11 +981,11 @@ own strings, `qcw_<locale>.qm` for this library's and the demos', and `qcwdockin
 for the docking widgets. QCW ships no copy of Qt's
 catalogs — it loads them from Qt's own translations directory, so they are always the ones belonging
 to the Qt the application links against rather than a snapshot someone committed. A base is taken
-from the first directory that has it, searched in this order: the installed `qcw/translations` data
-directory, `translations` beside the executable, the directories an application registers, and
-Qt's own. The repository ships `zh_CN` and `zh_TW`, each as a `.ts` source and a compiled `.qm`; the
-`.ts` files are deployed with the `.qm` so a catalog can be edited and recompiled next to the
-program.
+from the first directory that has it, searched in this order: the application resource directories
+resolved by `QcwResourcePaths` (application-local, the configured installation prefix, the legacy
+root layout, and installed data), the directories an application registers, and Qt's own. The
+repository ships `zh_CN` and `zh_TW`, each as a `.ts` source and a compiled `.qm`; the `.ts` files
+are deployed with the `.qm` so a catalog can be edited and recompiled next to the program.
 
 `QcwWorkbench::initialize()` registers the `qcwdocking` base before it applies the stored
 language, so the folder menus, tooltips and settings dialog follow the language selector like

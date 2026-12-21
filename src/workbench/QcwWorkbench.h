@@ -12,6 +12,7 @@ QT_BEGIN_NAMESPACE
 class QcwWindow;
 class QcwWorkbenchPrivate;
 class QcwCommandHandler;
+class QcwResourcePaths;
 class QcwTopicService;
 
 /**
@@ -82,19 +83,18 @@ public:
      * @param orgName Value for QCoreApplication::organizationName().
      * @param appVersion Value for QCoreApplication::applicationVersion().
      * @param quitOnLastWindowClosed Passed to QApplication::setQuitOnLastWindowClosed().
-     * @param loadPlugins Whether to load the plugins found in
-     *                    QcwPluginLoader::defaultPluginDirectories() — next to the
-     *                    executable and, on Unix, in the installation's private library
-     *                    directory.
+     * @param loadPlugins Whether to load the plugins found in the directories resolved by
+     *                    configureResourcePaths() and QcwResourcePaths.
      * @return False when no QApplication exists yet, when initialize() has already run, or
      *         when the config or log directory cannot be created; true otherwise.
      *
      * @details Sets the application and organisation identity first, because the settings
      * provider and both directories are derived from it. It then installs the workbench's INI
      * settings provider (unless the application installed one first), creates the directories,
-     * prunes old log files, installs QcwLogger, initializes the theme manager, applies the
-     * stored appearance settings (UI language, font and followed system theme), reloads the
-     * shortcut registry and key-assist settings, adds the
+     * prunes old log files, installs QcwLogger, calls configureResourcePaths() and installs the
+     * resolved resource paths, initializes the theme manager, applies the stored appearance
+     * settings (UI language, font and followed system theme), reloads the shortcut registry and
+     * key-assist settings, adds the
      * executable directory to the library path, loads plugins, enables shortcut mnemonics in
      * context menus, registers the standard global command handlers and connects the aboutToQuit
      * handler that performs the shutdown.
@@ -206,6 +206,20 @@ protected:
      * @return True when a configuration directory was selected; false to abort startup.
      */
     virtual bool setConfigDirectory();
+
+    /**
+     * @brief Adds application-specific resource roots and directories.
+     * @param paths The resolver QcwWorkbench is about to install, already resolving the default
+     *              sources described by QcwResourcePaths.
+     *
+     * @details Called once from initialize(), after QcwSettings is available and before the
+     * theme manager initializes, the language is applied and plugins are loaded. This order lets
+     * an override read settings to choose paths and still have them used for the first theme
+     * choice and the first plugin load. Set the resource prefix, component and plugin buckets on
+     * @p paths, and add directories that fall outside the standard layouts. The default
+     * implementation does nothing, leaving the default sources intact.
+     */
+    virtual void configureResourcePaths(QcwResourcePaths& paths);
 
     /**
      * @brief Creates one empty workbench window.

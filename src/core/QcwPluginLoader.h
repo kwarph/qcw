@@ -20,12 +20,13 @@ QT_BEGIN_NAMESPACE
  * what it contributes; the loader itself knows nothing about those contributions.
  *
  * @par Where plugins come from
- * defaultPluginDirectories() reports the conventional locations for an application: its
- * own @c plugins directory for a build tree or portable install, then the platform's
- * installed location — @c Contents/PlugIns inside a macOS bundle, a private library
- * directory such as @c /usr/lib/myapp/plugins on Unix. Windows installers put the plugin
- * DLLs next to the executable, so the app-local directory is the only one there. Pass the
- * result to loadPlugins(); directories that do not exist are simply skipped.
+ * defaultPluginDirectories() returns QcwResourcePaths's default plugin list: the application-local
+ * @c plugins directory (on macOS also @c Contents/PlugIns and the @c plugins directory beside the
+ * @c .app), the legacy @c PREFIX/plugins layout, and on Unix the installed private library
+ * directories such as @c /usr/lib/myapp/plugins. Windows installers put the plugin DLLs next to
+ * the executable, so the app-local and legacy directories cover the usual locations there. Pass
+ * the result to loadPlugins(); directories that do not exist are simply skipped. QcwWorkbench
+ * uses the richer layouts configured through QcwWorkbench::configureResourcePaths() instead.
  *
  * @note Loading needs a QApplication, because a plugin that cannot be opened is reported with
  * a message box rather than only a log line. That is why QcwWorkbench calls this from
@@ -57,17 +58,16 @@ struct QCW_EXPORT QcwPluginLoader
      * @brief The plugin directories an application normally uses, most specific first.
      * @return Candidate directories, in lookup order.
      *
-     * @details The list starts with <tt>applicationDirPath()/plugins</tt>, which covers a
-     * build tree and a portable install on every platform. Platform-specific locations
-     * follow:
-     * - Windows: none beyond that directory — plugins are DLLs installed next to the
-     *   executable.
-     * - macOS: for an application bundle, <tt>Contents/PlugIns</tt> and the @c plugins
-     *   directory beside the @c .app, where a build tree keeps its copies. A non-bundle
-     *   executable uses the Unix layout below.
+     * @details The list is QcwResourcePaths's default plugin list. It starts with
+     * <tt>applicationDirPath()/plugins</tt>, which covers a build tree and a portable install on
+     * every platform; a macOS bundle follows with <tt>Contents/PlugIns</tt> and the @c plugins
+     * directory beside the @c .app. The legacy <tt>PREFIX/plugins</tt> directory comes next, then
+     * the platform-specific installed locations:
+     * - Windows: no further locations — the app-local and legacy directories cover the
+     *   plugin DLL locations used there.
      * - Unix: <tt>PREFIX/lib/NAME/plugins</tt>, plus <tt>PREFIX/lib64/NAME/plugins</tt> and
      *   the multiarch <tt>PREFIX/lib/TRIPLET/NAME/plugins</tt> variants that exist on Linux.
-     *   PREFIX is found by walking up from the executable directory to the nearest @c bin
+     *   PREFIX is found by walking up from the executable directory to every ancestor @c bin
      *   directory and taking its parent; NAME is the executable's base name and, when it
      *   differs, the application name.
      *

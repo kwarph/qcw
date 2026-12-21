@@ -25,11 +25,11 @@ inline constexpr QLatin1StringView QcwLanguageTopic { "app/language" };
  * keeps its catalogs somewhere else points at them with addCatalogDirectory().
  *
  * Directories are searched in this order, and a base is loaded from the first one that has it:
- * the installed @c qcw/translations data directory, @c translations beside the executable, the
- * registered directories, and Qt's own translations directory from
- * QLibraryInfo::path(QLibraryInfo::TranslationsPath). The last of those is why QCW ships no
- * copy of Qt's catalogs: Qt already installs them, and a vendored copy would silently disagree
- * with the Qt the application links against.
+ * the application resource directories (QcwResourcePaths resolves them; QcwWorkbench installs
+ * the ones it configured), the directories added with addCatalogDirectory(), and finally Qt's
+ * own translations directory from QLibraryInfo::path(QLibraryInfo::TranslationsPath). The last
+ * of those is why QCW ships no copy of Qt's catalogs: Qt already installs them, and a vendored
+ * copy would silently disagree with the Qt the application links against.
  *
  * @par Which languages are offered
  * availableLocales() lists the locales that have a catalog under an application-owned base —
@@ -78,11 +78,24 @@ struct QCW_EXPORT QcwTranslations
     /**
      * @brief Adds @p directory to the search path for every catalog base.
      * @param directory A directory holding <tt><i>base</i>_<i>locale</i>.qm</tt> files.
-     * @details Searched after the installed data directory and after @c translations beside the
-     * executable, so a deployed or installed catalog still wins, and before Qt's own directory.
-     * Ignored when empty or already known.
+     * @details Searched after the application resource directories (see
+     * setCatalogDirectories()) and before Qt's own directory, so a deployed or installed
+     * catalog still wins. Ignored when empty or already known.
      */
     static void addCatalogDirectory(const QString& directory);
+
+    /**
+     * @brief Replaces the default application resource directories for this process.
+     * @param directories Ordered translation directories, most preferred first; an empty list
+     *                    removes the default application directories.
+     *
+     * @details QcwWorkbench::initialize() calls this with the translation directories resolved
+     * by QcwResourcePaths and QcwWorkbench::configureResourcePaths(). Later calls replace the
+     * list again. Directories registered with addCatalogDirectory() and Qt's own translations
+     * directory are always appended after this list, so this method never moves Qt's catalogs
+     * out of their closing position. Empty entries and duplicates are ignored.
+     */
+    static void setCatalogDirectories(const QStringList& directories);
 
     /// Every base that is loaded for a language: the built-ins and the registered ones.
     static QStringList catalogBases();

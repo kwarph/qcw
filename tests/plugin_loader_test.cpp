@@ -47,8 +47,12 @@ int main(int argc, char* argv[])
 #if defined(Q_OS_UNIX)
     // The test executable sits in PREFIX/bin, so its prefix is the build directory.
     const QString prefix = QDir::cleanPath(applicationDir.absolutePath() + QStringLiteral("/.."));
+    const QString legacyPlugins = QDir(prefix).absoluteFilePath(QStringLiteral("plugins"));
     const QString libPlugins = QDir(prefix).absoluteFilePath(QStringLiteral("lib/%1/plugins").arg(executableName));
+    check(directories.contains(legacyPlugins), "the legacy prefix plugins directory is a candidate");
     check(directories.contains(libPlugins), "the Unix private-library layout is a candidate");
+    check(directories.indexOf(legacyPlugins) < directories.indexOf(libPlugins),
+          "the legacy root layout precedes the installed library layout");
 
 #ifdef Q_OS_LINUX
     const QString lib64Plugins = QDir(prefix).absoluteFilePath(QStringLiteral("lib64/%1/plugins").arg(executableName));

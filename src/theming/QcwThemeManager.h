@@ -8,6 +8,7 @@
 #include <QMap>
 #include <QObject>
 #include <QString>
+#include <QStringList>
 
 QT_BEGIN_NAMESPACE
 
@@ -19,8 +20,8 @@ class QEvent;
  *
  * @details A theme is a directory containing QcwPalette.theme and, optionally, one
  * <tt><i>widgetType</i>.theme</tt> JSON file per theme-aware widget. initialize() restores the
- * themes recorded in QcwSettings and scans the installed <tt>qcw/themes</tt> data directory and
- * <tt>applicationDirPath()/themes</tt>; registerTheme() adds themes discovered later, for
+ * themes recorded in QcwSettings and scans the theme roots from QcwResourcePaths (unless
+ * setThemeRoots() supplied them), then registerTheme() adds themes discovered later, for
  * example by a plugin.
  *
  * QcwPalette.theme is a JSON object that names the widget style the theme expects and lists
@@ -80,13 +81,15 @@ public:
     /**
      * @brief Restores the theme registry, resolves the current theme and applies it.
      *
-     * @details Themes recorded in QcwSettings are restored first, then the installed
-     * <tt>qcw/themes</tt> data directory and the directories under
-     * <tt>applicationDirPath()/themes</tt> are scanned; a theme next to the executable replaces
-     * one from the data directory, and any scanned theme replaces a restored entry with the same
-     * name. Only directories that contain QcwPalette.theme are considered. The stored
-     * current theme is kept when it is still available; otherwise DefaultThemeName ("QcwLight")
-     * becomes current, or, if that theme does not exist either, the first theme in name order.
+     * @details The theme roots configured with setThemeRoots() — or, without that call, the
+     * roots QcwResourcePaths resolves — are scanned in order; the first root that contains a
+     * theme name wins. A theme found in those roots replaces a saved entry with the same name.
+     * Themes recorded in QcwSettings that are not in any current root are restored as fallbacks
+     * when their directories still exist, so a moved installation does not keep stale paths
+     * for themes it ships. Only directories that contain QcwPalette.theme are considered. The
+     * stored current theme is kept when it is still available; otherwise DefaultThemeName
+     * ("QcwLight") becomes current, or, if that theme does not exist either, the first theme in
+     * name order.
      *
      * The resolved registry and current theme are written back to QcwSettings. When a theme was
      * selected, its palette and main.css are applied and themeChanged() is emitted, so widgets
@@ -97,6 +100,20 @@ public:
      * calling it.
      */
     void initialize();
+
+    /**
+     * @brief Sets the ordered theme roots scanned by initialize().
+     * @param roots Directories whose immediate subdirectories are named theme directories,
+     *              normally the <tt>themes/ui</tt> directories QcwResourcePaths reports.
+     *
+     * @details Replaces the default roots from QcwResourcePaths for this process. The first
+     * root containing a theme name wins. The method is intended for QcwWorkbench::initialize(),
+     * which calls it with the resolved resource paths before initialize(); a call after
+     * initialization is ignored with a warning because the registry has already been applied.
+     * Only directories that contain QcwPalette.theme are considered, and missing roots are
+     * skipped. Duplicate roots and empty entries are ignored.
+     */
+    void setThemeRoots(const QStringList& roots);
 
     /**
      * @brief Registers the theme in @p themeDir under @p themeName.
@@ -228,6 +245,8 @@ private:
 private:
     QString mCurrTheme;
     QMap<QString, QString> mThemes; ///< Theme name to absolute theme directory.
+    QStringList mThemeRoots;        ///< Roots configured by setThemeRoots(), in scan order.
+    bool mThemeRootsConfigured { false };
     bool mInitialized { false };
     bool mApplyingPalette { false }; ///< Set while applyTheme() sets the palette, to ignore our own event.
     bool mAppCssApplied { false };   ///< Set once a theme's main.css became the application stylesheet.
