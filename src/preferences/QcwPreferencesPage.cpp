@@ -22,7 +22,13 @@ QSettings QcwPreferencesPage::settings() const
     // pages are constructed long before a widget shows them. Falling back to the process-wide
     // store keeps the pre-scope behaviour for those pages instead of calling an empty
     // std::function.
-    return mSettingsProvider ? mSettingsProvider() : QcwSettings::get();
+    // Do not spell this as a ternary: MSVC materialises a temporary for a conditional of a
+    // non-copyable class type such as QSettings and then requires a deleted copy constructor.
+    if (mSettingsProvider)
+    {
+        return mSettingsProvider();
+    }
+    return QcwSettings::get();
 }
 
 QT_END_NAMESPACE
