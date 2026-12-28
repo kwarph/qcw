@@ -7,6 +7,7 @@
 #include <QApplication>
 #include <QFile>
 #include <QImage>
+#include <QPainter>
 #include <QPalette>
 #include <QPixmap>
 #include <array>
@@ -87,6 +88,31 @@ double averageLuminance(const QImage& image)
     return count > 0 ? total / count : 0.0;
 }
 
+double averagePixelDifference(const QImage& left, const QImage& right)
+{
+    if (left.isNull() || right.isNull() || left.size() != right.size())
+    {
+        return 255.0;
+    }
+
+    const QImage first = left.convertToFormat(QImage::Format_ARGB32);
+    const QImage second = right.convertToFormat(QImage::Format_ARGB32);
+    qint64 total = 0;
+    for (int y = 0; y < first.height(); ++y)
+    {
+        for (int x = 0; x < first.width(); ++x)
+        {
+            const QRgb a = first.pixel(x, y);
+            const QRgb b = second.pixel(x, y);
+            total += qAbs(qRed(a) - qRed(b)) + qAbs(qGreen(a) - qGreen(b)) + qAbs(qBlue(a) - qBlue(b)) +
+                     qAbs(qAlpha(a) - qAlpha(b));
+        }
+    }
+
+    const int channels = first.width() * first.height() * 4;
+    return channels > 0 ? double(total) / channels : 255.0;
+}
+
 bool isTransparent(const QImage& image, int x, int y)
 {
     return qAlpha(image.pixel(x, y)) == 0;
@@ -121,6 +147,16 @@ int main(int argc, char** argv)
         check(opaquePixels(image) > 0, "icon has visible pixels");
         check(isTransparent(image, 0, 0), "top-left corner is transparent");
         check(isTransparent(image, 15, 15), "bottom-right corner is transparent");
+
+        const QImage hidpi = qcw::themeIcon(kIcons[i]).pixmap(QSize(16, 16), 2.0).toImage();
+        check(hidpi.width() == 32 && hidpi.height() == 32, "2x pixmap is 32x32");
+        const QImage reduced = hidpi.scaled(16, 16, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
+        const double difference = averagePixelDifference(image, reduced);
+        if (difference >= 20.0)
+        {
+            std::fprintf(stderr, "FAIL: 2x icon matches the 1x rendering (difference %.2f)\n", difference);
+            ++failures;
+        }
     }
 
     // Still the same cached QIcon objects; only the application palette changes.
@@ -139,6 +175,21 @@ int main(int argc, char** argv)
 
     check(averageLuminance(disabled) > averageLuminance(normal), "disabled mode uses the disabled window text colour");
     check(averageLuminance(selected) > averageLuminance(normal), "selected mode uses the highlighted text colour");
+
+    QImage painted(32, 32, QImage::Format_ARGB32_Premultiplied);
+    painted.setDevicePixelRatio(2.0);
+    painted.fill(Qt::transparent);
+    {
+        QPainter painter(&painted);
+        qcw::themeIcon(qcw::Icon::Perspective).paint(&painter, QRect { 0, 0, 16, 16 });
+    }
+    const QImage paintedReduced = painted.scaled(16, 16, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
+    const double paintedDifference = averagePixelDifference(normal, paintedReduced);
+    if (paintedDifference >= 20.0)
+    {
+        std::fprintf(stderr, "FAIL: 2x paint() matches the 1x rendering (difference %.2f)\n", paintedDifference);
+        ++failures;
+    }
 
     if (failures == 0)
     {
