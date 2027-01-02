@@ -62,7 +62,7 @@ public:
     /// The title a view of this type starts with, before the window makes it unique.
     virtual QString defaultWindowTitle() const = 0;
 
-    /// The icon a view of this type starts with, for its tab and its detached window.
+    /// The icon a view of this type starts with, for its tab.
     virtual QIcon defaultViewIcon() const = 0;
 
     /**
